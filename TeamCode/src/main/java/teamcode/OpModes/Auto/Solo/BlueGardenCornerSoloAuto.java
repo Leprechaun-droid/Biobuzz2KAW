@@ -245,8 +245,6 @@ public class BlueGardenCornerSoloAuto extends LinearOpMode {
             //add concurrent PID methods
 
             robot.shooter.calculateShooterPID();
-            //add autoRPM calculator
-            robot.shooter.autoRPM();
 
 
             robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);

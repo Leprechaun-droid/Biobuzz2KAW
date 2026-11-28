@@ -1,6 +1,7 @@
 package teamcode.OpModes.Auto.Solo;
 
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
@@ -11,6 +12,7 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
@@ -18,6 +20,7 @@ import teamcode.RobotContainer.Robot;
 import teamcode.RobotContainer.SubsystemCommands;
 import teamcode.pedro.Constants;
 
+@Autonomous
 public class RedGardenCornerSoloAuto extends LinearOpMode {
     Follower follower; //
     Robot robot;
@@ -111,7 +114,9 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
 
 
     public Command autoRoutine(){
-        return sequential(
+        return parallel(
+                subsystemCommands.updateShooterRPM(),
+                sequential(
 
                 subsystemCommands.shoot(robot.shooter.getRPM()),
 
@@ -141,7 +146,7 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
 
                 subsystemCommands.closeGate(),
 
-                follow(follower, gardenShootToParkFlower())
+                follow(follower, gardenShootToParkFlower()),
 
                 subsystemCommands.activateMatchLoader(),
                 subsystemCommands.fullIntakeCommand(), //should still be on but I want to be reminded of it
@@ -173,24 +178,24 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
 
 
 
-        )
+        ));
     }
 
 
 
     public void runOpMode(){
-        Scheduler.schedule(autoRoutine());
-        follower = Constants.create(hardwareMap);
+        Scheduler.reset();
 
-        follower.setPose(start);
+        robot = new Robot(hardwareMap);
+        try {
+        subsystemCommands = new SubsystemCommands(hardwareMap, robot);
 
         poseStorage.setAlliance(PoseStorage.Alliance.RED);
 
+        follower = Constants.create(hardwareMap);
+        follower.setPose(start);
 
-        Scheduler.reset();
-
-
-
+        Scheduler.schedule(autoRoutine());
 
         waitForStart();
         while(opModeIsActive()){
@@ -201,18 +206,14 @@ public class RedGardenCornerSoloAuto extends LinearOpMode {
 
 
             robot.shooter.calculateShooterPID();
-            //add autoRPM calculation as argument
-            robot.shooter.autoRPM();
 
-
-
-
-
-
-
+            robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);
+            robot.turret.autoAim(follower.pose().x(), follower.pose().y(), follower.pose().heading());
 
         }
-
+        } finally {
+            robot.stop();
+        }
 
     }
 
