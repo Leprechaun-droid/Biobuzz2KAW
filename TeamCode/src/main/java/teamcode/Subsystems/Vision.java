@@ -2,9 +2,10 @@ package teamcode.Subsystems;
 
 import android.util.Size;
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
-import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -13,223 +14,291 @@ import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
+import java.util.EnumMap;
 import java.util.List;
 
+import teamcode.ComplexMath.Storage.PoseStorage;
 
 /**
- * AprilTag camera ("Webcam 1"). Nothing opens the camera unless initVisionPortal() is called,
- * so it costs nothing in OpModes that don't use it. Only ScanTest uses it right now.
- * BioBuzz tags (IDs 30-45) are on the BOTTOM of each cell facing down, so the camera
- * has to look up at the hive. Calibration is still the SDK default - see CAMERA CALIBRATION below.
+ * Finds which CELL of our HIVE is up, using the AprilTag clusters under each CELL.
+ *
+ * How it works: the tags are on the BOTTOM of each CELL facing DOWN. The CELL that is up shows
+ * its tags to a camera looking up at the hive; the CELL that is down has its tags near the floor,
+ * where the camera can't see them. So "we can see a CELL's cluster" means "that CELL is up".
+ *
+ * Use:
+ *   robot.vision.start();             // init: opens the camera (does nothing if there's no camera)
+ *   robot.vision.update();            // every loop
+ *   robot.vision.getRaisedCell(alliance)   // RED_SCORING, RED_AUDIENCE, ... or null = don't know yet
+ *
+ * Nothing opens the camera until start() is called, so OpModes that don't use it pay nothing.
+ * Tunable values are in FTC Dashboard under "Vision".
  */
+@Config
 public class Vision {
 
-    //UPDATE OUTLINE AFTER EVERY COMMIT
+    /** The four CELLS. Names match the clusters in AprilTagGameDatabase.getBioBuzzTagLibrary(). */
+    public enum Cell {
+        RED_SCORING("RED SCORING", PoseStorage.Alliance.RED, 30),    // far from the audience
+        RED_AUDIENCE("RED AUDIENCE", PoseStorage.Alliance.RED, 34),
+        BLUE_AUDIENCE("BLUE AUDIENCE", PoseStorage.Alliance.BLUE, 38),
+        BLUE_SCORING("BLUE SCORING", PoseStorage.Alliance.BLUE, 42); // far from the audience
 
-    // -------------------------------------------------------------------------------------
-    // -------------------------------------------------------------------------------------
-    // File Outline
-    // -------------------------------------------------------------------------------------
-    // - Global Definitions [Lines 30-60]
-    // - Building The Processors (AprilTag, Colors) [Lines 65 - 160]
-    // - Building VisionPortal [Lines 165 - 200]
-    // - Enabling and Disabling Processors and VisionPortal Streaming [Lines 205 - 250]
-    // -------------------------------------------------------------------------------------
-    // -------------------------------------------------------------------------------------
+        public final String clusterName;
+        public final PoseStorage.Alliance alliance;
+        public final int firstTagId;
 
+        Cell(String clusterName, PoseStorage.Alliance alliance, int firstTagId) {
+            this.clusterName = clusterName;
+            this.alliance = alliance;
+            this.firstTagId = firstTagId;
+        }
+
+        /** The other CELL on the same HIVE. */
+        public Cell partner() {
+            switch (this) {
+                case RED_SCORING: return RED_AUDIENCE;
+                case RED_AUDIENCE: return RED_SCORING;
+                case BLUE_AUDIENCE: return BLUE_SCORING;
+                default: return BLUE_AUDIENCE;
+            }
+        }
+
+        public boolean isScoringSide() { return this == RED_SCORING || this == BLUE_SCORING; }
+    }
+
+    // ---------------- Camera ----------------
+    public static String CAMERA_NAME = "Webcam 1";
+    /** 640x480 is fast. Switch to 1280x720 together with USE_CALIBRATION, the calibration is for that size. */
+    public static int RESOLUTION_WIDTH = 640;
+    public static int RESOLUTION_HEIGHT = 480;
+    /** Skips pixels to find tags faster. 2 is good up close, 1 sees farther but costs more CPU. */
+    public static double DECIMATION = 2;
+
+    /**
+     * Last season's Arducam calibration (1280x720). Only correct at that resolution, so it's off
+     * by default. Recalibrate this camera to be sure.
+     */
+    public static boolean USE_CALIBRATION = false;
+    public static double FX = 909.96, FY = 909.96, CX = 634.50, CY = 347.54;
+
+    // Camera mount on the robot. PLACEHOLDERS - measure from CAD. Only used for robot pose from tags,
+    // which nothing needs yet; working out which CELL is up doesn't use these.
+    public static double CAMERA_X_IN = 0, CAMERA_Y_IN = 0, CAMERA_Z_IN = 0;
+    public static double CAMERA_YAW_DEG = 0, CAMERA_PITCH_DEG = 0, CAMERA_ROLL_DEG = 0;
+
+    // ---------------- Deciding which CELL is up ----------------
+    /** Ignore a cluster seen with less than this % of its 4 tags. 25 = one tag is enough. */
+    public static int MIN_PERCENT_FOUND = 25;
+    /** A CELL counts as up while its cluster was seen in the last this-many ms. Bridges dropped frames. */
+    public static double SEEN_TIMEOUT_MS = 500;
+    /** Frames in a row a CELL must be seen before we believe it flipped up. Stops one bad frame flipping the answer. */
+    public static int CONFIRM_FRAMES = 3;
+
+    /**
+     * Field side of each CELL, for the turret targets (Turret.redHighX etc. use y = 72 to split).
+     * PLACEHOLDER: true means the scoring-side (far from audience) CELL is the high-y one. Check it
+     * on the field: point the camera at one CELL and see which name ScanTest shows.
+     */
+    public static boolean SCORING_CELL_IS_HIGH_Y = true;
 
     private final HardwareMap hardwareMap;
-    public Vision(HardwareMap hardwareMap){
+    private AprilTagProcessor aprilTag;
+    private VisionPortal portal;
+
+    // Per CELL: last time its cluster was seen, frames seen in a row, and the last detection.
+    private final EnumMap<Cell, Long> lastSeenNanos = new EnumMap<>(Cell.class);
+    private final EnumMap<Cell, Integer> framesInARow = new EnumMap<>(Cell.class);
+    private final EnumMap<Cell, AprilTagClusterDetection> lastDetection = new EnumMap<>(Cell.class);
+    // The CELL we believe is up on each HIVE (null = no idea yet).
+    private Cell redUp = null;
+    private Cell blueUp = null;
+    private int framesProcessed = 0;
+
+    public Vision(HardwareMap hardwareMap) {
         this.hardwareMap = hardwareMap;
     }
 
-    //may make this static so it can be changed; would have be changed to not final if changed to static
-    public final boolean USE_WEBCAM = true;
-    public final int RESOLUTION_WIDTH = 640;
-    public final int RESOLUTION_HEIGHT = 480;
+    // =====================================================================================
+    // Start / stop
+    // =====================================================================================
 
-    /*
-    //find a height greater than the lowered cell but lower than the higher cell
-    double RAISED_CELL_HEIGHT_THRESHOLD = 0;
-    //adjust this based on the direction of the camera on the robot, will probably be useless and should
-    //double check how this works if the Webcam fails, but rememember to double check.
-
+    /**
+     * Opens the camera and starts looking for tags. Call once in init.
+     * @return false if there's no camera in the config, the OpMode keeps running without vision.
      */
-    public final BuiltinCameraDirection CAMERA_DIRECTION = BuiltinCameraDirection.FRONT;
+    public boolean start() {
+        if (portal != null) return true;
+        WebcamName webcam = hardwareMap.tryGet(WebcamName.class, CAMERA_NAME);
+        if (webcam == null) return false;
 
-    private AprilTagProcessor aprilTagProcessor;
-    private VisionPortal visionPortal;
-
-    List<AprilTagDetection> currentDetections;
-    AprilTagClusterDetection clusterDet;
-
-
-
-    private final double cameraXOffset = 0; // put X offset value
-    private final double cameraYOffset = 0; // put Y Offset value
-    private final double cameraZOffset = 0; // put Z Offset value
-    private final double cameraYaw = 0; // put yaw of camera in degrees
-    private final double cameraPitch = 0; // put pitch of camera in degrees
-    private final double cameraRoll = 0; // put roll of camera in degrees
-
-    //choose best distanceUnit
-    private final Position cameraPosition = new Position(DistanceUnit.INCH,cameraXOffset, cameraYOffset, cameraZOffset, 0);
-    private final YawPitchRollAngles cameraOrientation = new YawPitchRollAngles(AngleUnit.DEGREES, cameraYaw, cameraPitch, cameraRoll, 0);
-
-
-
-
-
-
-    public void initAprilTag(){
-        aprilTagProcessor = new AprilTagProcessor.Builder()
-
-                // The following default settings are available to un-comment and edit as needed.
-                .setDrawAxes(true)
-                .setDrawCubeProjection(true)
-                .setDrawTagOutline(true)
+        AprilTagProcessor.Builder tagBuilder = new AprilTagProcessor.Builder()
                 .setTagFamily(AprilTagProcessor.TagFamily.TAG_36h11)
-                //.setTagLibrary(AprilTagGameDatabase.getCenterStageTagLibrary())
-                //.setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
-                //.setCameraPose(cameraPosition, cameraOrientation)
+                .setTagLibrary(AprilTagGameDatabase.getBioBuzzTagLibrary())
+                .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
+                .setCameraPose(
+                        new Position(DistanceUnit.INCH, CAMERA_X_IN, CAMERA_Y_IN, CAMERA_Z_IN, 0),
+                        new YawPitchRollAngles(AngleUnit.DEGREES, CAMERA_YAW_DEG, CAMERA_PITCH_DEG, CAMERA_ROLL_DEG, 0))
+                .setDrawTagOutline(true)
+                .setDrawTagID(true)
+                .setDrawAxes(false)
+                .setDrawCubeProjection(false);
+        if (USE_CALIBRATION) tagBuilder.setLensIntrinsics(FX, FY, CX, CY);
+        aprilTag = tagBuilder.build();
+        aprilTag.setDecimation((float) DECIMATION);
 
-                // == CAMERA CALIBRATION ==
-                // If you do not manually specify calibration parameters, the SDK will attempt
-                // to load a predefined calibration for your camera.
-                //.setLensIntrinsics(578.272, 578.272, 402.145, 221.506)
-                // ... these parameters are fx, fy, cx, cy.
-
+        portal = new VisionPortal.Builder()
+                .setCamera(webcam)
+                .setCameraResolution(new Size(RESOLUTION_WIDTH, RESOLUTION_HEIGHT))
+                .setStreamFormat(VisionPortal.StreamFormat.MJPEG) // less USB bandwidth than YUY2
+                .addProcessor(aprilTag)
                 .build();
+        reset();
+        return true;
     }
 
-    public void initVisionPortal(){
-        // ---------------
-        // BUILD PROCESSORS
-        // ---------------
-        //initColorProcessors();
-        initAprilTag();
-        // ------------------
-        // BUILD VISION PORTAL
-        // ------------------
+    public boolean isStarted() { return portal != null; }
 
-        VisionPortal.Builder builder = new VisionPortal.Builder();
+    /** Shows the camera in FTC Dashboard (with tag outlines). */
+    public void streamToDashboard(double maxFps) {
+        if (portal != null) FtcDashboard.getInstance().startCameraStream(portal, maxFps);
+    }
 
-        if(USE_WEBCAM){
-            //put whatever configuration name we end up using for the camera here
-            builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
-        } else {
-            //may not work because we dont have a camera phone, check if this is still valid
-            builder.setCamera(BuiltinCameraDirection.BACK);
+    /** Stops tag finding but keeps the camera open, so resume() is instant. Saves CPU in TeleOp. */
+    public void pause() {
+        if (portal != null) portal.setProcessorEnabled(aprilTag, false);
+    }
+
+    public void resume() {
+        if (portal != null) portal.setProcessorEnabled(aprilTag, true);
+    }
+
+    /** Closes the camera for good. Reopening is slow, so only call this when the OpMode is done with it. */
+    public void close() {
+        if (portal != null) portal.close();
+        portal = null;
+        aprilTag = null;
+    }
+
+    /** Forget everything seen so far (e.g. at the start of auto). */
+    public void reset() {
+        for (Cell c : Cell.values()) {
+            lastSeenNanos.put(c, 0L);
+            framesInARow.put(c, 0);
+            lastDetection.remove(c);
+        }
+        redUp = null;
+        blueUp = null;
+        framesProcessed = 0;
+    }
+
+    // =====================================================================================
+    // Every loop
+    // =====================================================================================
+
+    /** Reads the newest camera frame (if there is one) and updates which CELLS are up. Call every loop. */
+    public void update() {
+        if (aprilTag == null) return;
+        // Fresh = only frames we haven't read yet, so a cluster isn't counted twice for one frame.
+        List<AprilTagDetection> detections = aprilTag.getFreshDetections();
+        if (detections == null) return;
+        framesProcessed++;
+
+        EnumMap<Cell, AprilTagClusterDetection> thisFrame = new EnumMap<>(Cell.class);
+        for (AprilTagDetection d : detections) {
+            if (!(d instanceof AprilTagClusterDetection)) continue;
+            AprilTagClusterDetection cluster = (AprilTagClusterDetection) d;
+            if (cluster.percentClusterFound < MIN_PERCENT_FOUND) continue;
+            Cell cell = cellFor(cluster);
+            if (cell != null) thisFrame.put(cell, cluster);
         }
 
-        //check resolution in case something needs to be changed or if the previous resolution was wrong
-        builder.setCameraResolution(new Size(RESOLUTION_WIDTH, RESOLUTION_HEIGHT));
-        builder.addProcessors(aprilTagProcessor);
-        builder.setStreamFormat(VisionPortal.StreamFormat.MJPEG);
-
-        //builder.addProcessors(aprilTagProcessor, redNectarLocator, blueNectarLocator, pollenLocator);
-
-
-        visionPortal = builder.build();
-
-        visionPortal.setProcessorEnabled(aprilTagProcessor, true);
-        //visionPortal.setProcessorEnabled(redNectarLocator, false);
-        //visionPortal.setProcessorEnabled(blueNectarLocator, false);
-        //visionPortal.setProcessorEnabled(pollenLocator, false);
-
-
-
-
-
-
-    }
-
-
-    public void resetScanner(){
-        clusterDet = null;
-    }
-
-    public void scanForClusters(){
-        currentDetections = aprilTagProcessor.getDetections();
-        for(AprilTagDetection detection : currentDetections){
-            if(detection instanceof AprilTagClusterDetection){
-                clusterDet = (AprilTagClusterDetection) detection;
+        for (Cell c : Cell.values()) {
+            AprilTagClusterDetection seen = thisFrame.get(c);
+            if (seen != null) {
+                lastSeenNanos.put(c, seen.frameAcquisitionNanoTime);
+                lastDetection.put(c, seen);
+                framesInARow.put(c, framesInARow.get(c) + 1);
+            } else {
+                framesInARow.put(c, 0);
             }
         }
+
+        redUp = decide(redUp, Cell.RED_SCORING, Cell.RED_AUDIENCE);
+        blueUp = decide(blueUp, Cell.BLUE_SCORING, Cell.BLUE_AUDIENCE);
     }
 
-
-
-    public boolean checkIfStartingClusterRaised(){
-        //if clusterDet != null, returns true; if clusterDet == null, returns false
-        return clusterDet != null;
-
-
+    /**
+     * Keeps the current answer unless the other CELL has been seen for CONFIRM_FRAMES frames
+     * in a row and the current one hasn't been seen lately. Both seen at once (shouldn't happen
+     * on a real hive) = keep the current answer.
+     */
+    private Cell decide(Cell current, Cell a, Cell b) {
+        boolean aConfirmed = framesInARow.get(a) >= CONFIRM_FRAMES;
+        boolean bConfirmed = framesInARow.get(b) >= CONFIRM_FRAMES;
+        if (aConfirmed && !bConfirmed && (current != a) && !isRecent(b)) return a;
+        if (bConfirmed && !aConfirmed && (current != b) && !isRecent(a)) return b;
+        return current;
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    public AprilTagClusterDetection getCurrentCluster(){
-        return clusterDet;
+    private boolean isRecent(Cell c) {
+        long seen = lastSeenNanos.get(c);
+        return seen != 0 && (System.nanoTime() - seen) / 1e6 <= SEEN_TIMEOUT_MS;
     }
 
-
-
-
-    //EVERYTHING AFTER SEEMS FINE, MAY NEED TO UPDATE PROCESSORS
-
-
-    public void enableAprilTag(){
-        visionPortal.setProcessorEnabled(aprilTagProcessor, true);
-    }
-    public void disableAprilTag(){
-        visionPortal.setProcessorEnabled(aprilTagProcessor, false);
+    private static Cell cellFor(AprilTagClusterDetection cluster) {
+        if (cluster.metadata == null) return null;
+        for (Cell c : Cell.values()) {
+            if (c.clusterName.equals(cluster.metadata.name)) return c;
+        }
+        return null;
     }
 
+    // =====================================================================================
+    // Answers
+    // =====================================================================================
 
-
-
-
-
-
-
-
-    //REMINDER: DO NOT CLOSE VISION PORTAL IN THE MIDDLE OF OPMODE UNLESS PERMANENTLY
-    //FINISHED WITH IT. IT WILL CAUSE CPU STRAIN TO CLOSE AND BUILD IT AGAIN.
-
-    public void restVisionPortal(){
-        visionPortal.stopStreaming();
+    /** The CELL on this alliance's HIVE that is up, or null if we haven't seen either yet. */
+    public Cell getRaisedCell(PoseStorage.Alliance alliance) {
+        return alliance == PoseStorage.Alliance.BLUE ? blueUp : redUp;
     }
 
-    public void reactivateVisionPortal(){
-        visionPortal.resumeStreaming();
+    /** True if we know which CELL is up on this alliance's HIVE. */
+    public boolean knowsRaisedCell(PoseStorage.Alliance alliance) {
+        return getRaisedCell(alliance) != null;
     }
 
-
-    public void closeVisionPortal(){
-        visionPortal.close();
+    /**
+     * true = the up CELL is on the high-y half (Turret's "high" target), false = low-y half,
+     * null = don't know yet. See SCORING_CELL_IS_HIGH_Y.
+     */
+    public Boolean isRaisedCellOnHighY(PoseStorage.Alliance alliance) {
+        Cell up = getRaisedCell(alliance);
+        if (up == null) return null;
+        return up.isScoringSide() == SCORING_CELL_IS_HIGH_Y;
     }
 
-    public VisionPortal getVisionPortal() {
-        return visionPortal;
-    }
+    /** True if this CELL's cluster was seen in the last SEEN_TIMEOUT_MS. */
+    public boolean canSee(Cell cell) { return isRecent(cell); }
 
+    /**
+     * Last detection of this CELL's cluster (null if never seen). ftcPose gives range / bearing /
+     * elevation in inches and degrees from the camera.
+     */
+    public AprilTagClusterDetection getLastDetection(Cell cell) { return lastDetection.get(cell); }
+
+    /** Camera frames read since start() / reset(). Stuck at 0 = camera isn't streaming. */
+    public int getFramesProcessed() { return framesProcessed; }
+
+    public VisionPortal getPortal() { return portal; }
+
+    /** One line for telemetry, e.g. "red up: RED_AUDIENCE  blue up: ?  frames: 42". */
+    public String status() {
+        return "red up: " + (redUp == null ? "?" : redUp.name())
+                + "  blue up: " + (blueUp == null ? "?" : blueUp.name())
+                + "  frames: " + framesProcessed;
+    }
 }
