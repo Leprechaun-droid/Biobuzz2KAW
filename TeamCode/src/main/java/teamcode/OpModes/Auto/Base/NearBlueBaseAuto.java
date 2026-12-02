@@ -113,14 +113,14 @@ public class NearBlueBaseAuto extends LinearOpMode {
         Scheduler.schedule(autoRoutine());
         waitForStart();
 
-        robot.vision.resetScanner();
+        robot.vision.reset();
         while (opModeIsActive()) {
             follower.update();
             poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());
             robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);
             robot.turret.autoAim(follower.pose().x(), follower.pose().y(), follower.pose().heading());
             DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.turret);
-            //robot.vision.scanForClusters();
+            //robot.vision.update(); // needs robot.vision.start() in init
             //robot.turret.update(follower.pose().x(), follower.pose().y(), follower.pose().heading(), gamepad2, 0);
             //robot.shooter.calculateShooterPID();
             Scheduler.execute();
