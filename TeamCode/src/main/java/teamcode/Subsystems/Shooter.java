@@ -149,7 +149,9 @@ public class Shooter {
             }
             double error = baseTargetRPM - getRPM();
             double feedBack = error * kP;
-            setShooterMotorPowers(Range.clip(feedForward + feedBack, -1, 1));
+            double targetPower = feedForward + feedBack;
+
+            setShooterMotorPowers(Range.clip(targetPower, -1, 1));
         }
 
 
