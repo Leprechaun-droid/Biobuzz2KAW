@@ -1,8 +1,11 @@
 package teamcode.Subsystems;
 
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import teamcode.ComplexMath.Storage.PoseStorage;
 
 /**
  * Mecanum drive for TeleOp. Plain open-loop power from the sticks, no PID.
@@ -14,10 +17,14 @@ public class Drivetrain {
     // Teleop is open-loop power. Belted output is about 500 RPM, which does not
     // change this mix. Pedro's max velocity still needs a retune on the new drive.
 
+    private PoseStorage poseStorage = new PoseStorage();
+
     private DcMotor lf_motor;
     private DcMotor lb_motor;
     private DcMotor rf_motor;
     private DcMotor rb_motor;
+
+
     private double absTotalPower;
     private double lf_motor_power;
     private double lb_motor_power;
@@ -62,7 +69,7 @@ public class Drivetrain {
      * @param horizontal turn, right stick X
      * @param strafe     left stick X
      */
-    public void updateDriveMotorPowers(double vertical, double horizontal, double strafe){
+    public void manualDriveUpdate(double vertical, double horizontal, double strafe){
         // If the inputs add up past 1, scale everything down together so the robot
         // keeps driving in the direction you pushed instead of clipping one wheel.
 
@@ -84,6 +91,18 @@ public class Drivetrain {
         } else if (!stopped) {
             cutPower();
         }
+    }
+
+    public void fieldDriveUpdate(double vertical, double horizontal, double strafe){
+        poseStorage.getAlliance();
+
+
+
+
+
+
+
+
     }
 
     public void stop() {

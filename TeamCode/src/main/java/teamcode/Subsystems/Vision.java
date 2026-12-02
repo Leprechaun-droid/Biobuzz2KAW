@@ -2,6 +2,7 @@ package teamcode.Subsystems;
 
 import android.util.Size;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
@@ -116,9 +117,10 @@ public class Vision {
 
         VisionPortal.Builder builder = new VisionPortal.Builder();
 
-        if(USE_WEBCAM){
+        WebcamName webCam = hardwareMap.tryGet(WebcamName.class, "Webcam 1");
+        if(webCam != null){
             //put whatever configuration name we end up using for the camera here
-            builder.setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"));
+            builder.setCamera(webCam);
         } else {
             //may not work because we dont have a camera phone, check if this is still valid
             builder.setCamera(BuiltinCameraDirection.BACK);
@@ -190,7 +192,10 @@ public class Vision {
     public AprilTagClusterDetection getCurrentCluster(){
         return clusterDet;
     }
+    public void streamVisionPortal() {
 
+        FtcDashboard.getInstance().startCameraStream(visionPortal, 30);
+    }
 
 
 

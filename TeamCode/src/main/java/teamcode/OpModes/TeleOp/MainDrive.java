@@ -65,9 +65,14 @@ public class MainDrive extends LinearOpMode {
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
             // graphs + field, so the field view doesn't flicker.
             FtcDashboard dashboard = FtcDashboard.getInstance();
+            robot.vision.streamVisionPortal();
+
 
             waitForStart();
+
+
             ElapsedTime loopTimer = new ElapsedTime();
+
             while (opModeIsActive()) {
 
                 double dt = loopTimer.seconds();
