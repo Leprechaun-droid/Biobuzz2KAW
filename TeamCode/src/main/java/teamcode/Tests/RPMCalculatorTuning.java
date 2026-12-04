@@ -101,7 +101,7 @@ public class RPMCalculatorTuning extends LinearOpMode {
             driveProcesses.update(follower.pose().x(), follower.pose().y(), follower.pose().heading(), dt);
             robot.shooter.setBaseTargetRPM(targetRPM);
             robot.shooter.calculateShooterPID();
-            robot.drivetrain.updateDriveMotorPowers(vertical, horizontal, strafe);
+            robot.drivetrain.manualDriveUpdate(vertical, horizontal, strafe);
 
             telemetry.addData("TargetRPM: ", targetRPM);
             telemetry.addData("ShooterRPM: ", robot.shooter.getRPM());

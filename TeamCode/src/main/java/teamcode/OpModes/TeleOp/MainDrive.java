@@ -65,7 +65,7 @@ public class MainDrive extends LinearOpMode {
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
             // graphs + field, so the field view doesn't flicker.
             FtcDashboard dashboard = FtcDashboard.getInstance();
-            robot.vision.streamVisionPortal();
+            robot.vision.streamToDashboard(30);
 
 
             waitForStart();
@@ -100,7 +100,7 @@ public class MainDrive extends LinearOpMode {
                 // turret / shooter / intake / gate / hood
                 driveProcesses.update(pose.x(), pose.y(), pose.heading(), dt);
                 robot.shooter.calculateShooterPID();
-                robot.drivetrain.updateDriveMotorPowers(vertical, turn, strafe);
+                robot.drivetrain.manualDriveUpdate(vertical, turn, strafe);
 
                 // FTC Dashboard: field view + graphs (one packet per loop so the field doesn't flicker)
                 TelemetryPacket packet = new TelemetryPacket();

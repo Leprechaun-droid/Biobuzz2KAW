@@ -28,7 +28,6 @@ public class TurretTuning extends LinearOpMode {
         Turret turret = new Turret(hardwareMap);
         Follower follower = Constants.create(hardwareMap);
         PoseFactory poseFactory = PoseFactory.degrees();
-        GameConstants gameConstants = new GameConstants();
         Pose startPos = null;
 
         double targetX = 72;
@@ -60,17 +59,17 @@ public class TurretTuning extends LinearOpMode {
             follower.update();
 
             if (gamepad1.dpad_up) {
-                targetX = gameConstants.redGardenCellPos[0];
-                targetY = gameConstants.redGardenCellPos[1];
+                targetX = GameConstants.redGardenCellPos[0];
+                targetY = GameConstants.redGardenCellPos[1];
             } else if (gamepad1.dpad_down) {
-                targetX = gameConstants.redParkCellPos[0];
-                targetY = gameConstants.redParkCellPos[1];
+                targetX = GameConstants.redParkCellPos[0];
+                targetY = GameConstants.redParkCellPos[1];
             } else if (gamepad1.dpad_left) {
-                targetX = gameConstants.blueGardenCellPos[0];
-                targetY = gameConstants.blueGardenCellPos[1];
+                targetX = GameConstants.blueGardenCellPos[0];
+                targetY = GameConstants.blueGardenCellPos[1];
             } else if (gamepad1.dpad_right) {
-                targetX = gameConstants.blueParkCellPos[0];
-                targetY = gameConstants.blueParkCellPos[1];
+                targetX = GameConstants.blueParkCellPos[0];
+                targetY = GameConstants.blueParkCellPos[1];
             }
 
             turret.setTarget(targetX, targetY);

@@ -6,10 +6,10 @@ import com.acmerobotics.dashboard.config.Config;
  * Distance -> flywheel RPM and hood position, from equations you fit in Desmos.
  *
  *   d    = inches from the turret pivot to the target ("distance to target" on the dashboard)
- *   rpm  = RPM_A  + RPM_B  * d + RPM_C  * d^2
- *   hood = HOOD_A + HOOD_B * d + HOOD_C * d^2
+ *   rpm  = RPM_A * d^2 + RPM_B  * d + RPM_C
+ *   hood = HOOD_A * d^2 + HOOD_B * d + HOOD_C
  *
- * Use a straight line by leaving the C terms at 0.
+ * Use a straight line by leaving the A terms at 0.
  * You can try values live in FTC Dashboard (group "ShotRegression"), but dashboard edits are
  * lost when the robot restarts, so type the final numbers in here.
  *
@@ -47,7 +47,7 @@ public class ShotRegression {
     public static double rpmFor(double distanceIn) {
         if (!hasData()) return FALLBACK_RPM;
         double d = clampDist(distanceIn);
-        double rpm = RPM_A + RPM_B * d + RPM_C * d * d;
+        double rpm = RPM_A * Math.pow(d, 2) + RPM_B * d + RPM_C;
         return Math.max(0, Math.min(MAX_RPM, rpm));
     }
 
@@ -55,7 +55,7 @@ public class ShotRegression {
     public static double hoodFor(double distanceIn) {
         if (!hasHood()) return Double.NaN;
         double d = clampDist(distanceIn);
-        return HOOD_A + HOOD_B * d + HOOD_C * d * d;
+        return HOOD_A * Math.pow(d, 2) + HOOD_B * d + HOOD_C;
     }
 
     private static double clampDist(double d) {

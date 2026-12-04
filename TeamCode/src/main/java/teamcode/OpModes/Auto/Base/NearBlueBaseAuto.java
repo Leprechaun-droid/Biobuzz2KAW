@@ -113,7 +113,7 @@ public class NearBlueBaseAuto extends LinearOpMode {
         Scheduler.schedule(autoRoutine());
         waitForStart();
 
-        robot.vision.reset();
+        robot.vision.resetPortal();
         while (opModeIsActive()) {
             follower.update();
             poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());

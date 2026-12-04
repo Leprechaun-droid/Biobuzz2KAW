@@ -130,7 +130,7 @@ public class Vision {
      * Opens the camera and starts looking for tags. Call once in init.
      * @return false if there's no camera in the config, the OpMode keeps running without vision.
      */
-    public boolean start() {
+    public boolean initCamera() {
         if (portal != null) return true;
         WebcamName webcam = hardwareMap.tryGet(WebcamName.class, CAMERA_NAME);
         if (webcam == null) return false;
@@ -144,7 +144,7 @@ public class Vision {
                         new YawPitchRollAngles(AngleUnit.DEGREES, CAMERA_YAW_DEG, CAMERA_PITCH_DEG, CAMERA_ROLL_DEG, 0))
                 .setDrawTagOutline(true)
                 .setDrawTagID(true)
-                .setDrawAxes(false)
+                .setDrawAxes(true)
                 .setDrawCubeProjection(false);
         if (USE_CALIBRATION) tagBuilder.setLensIntrinsics(FX, FY, CX, CY);
         aprilTag = tagBuilder.build();
@@ -156,7 +156,7 @@ public class Vision {
                 .setStreamFormat(VisionPortal.StreamFormat.MJPEG) // less USB bandwidth than YUY2
                 .addProcessor(aprilTag)
                 .build();
-        reset();
+        resetPortal();
         return true;
     }
 
@@ -168,23 +168,23 @@ public class Vision {
     }
 
     /** Stops tag finding but keeps the camera open, so resume() is instant. Saves CPU in TeleOp. */
-    public void pause() {
+    public void pauseAprilTagProcessor() {
         if (portal != null) portal.setProcessorEnabled(aprilTag, false);
     }
 
-    public void resume() {
+    public void resumeAprilTagProcessor() {
         if (portal != null) portal.setProcessorEnabled(aprilTag, true);
     }
 
     /** Closes the camera for good. Reopening is slow, so only call this when the OpMode is done with it. */
-    public void close() {
+    public void closePortal() {
         if (portal != null) portal.close();
         portal = null;
         aprilTag = null;
     }
 
     /** Forget everything seen so far (e.g. at the start of auto). */
-    public void reset() {
+    public void resetPortal() {
         for (Cell c : Cell.values()) {
             lastSeenNanos.put(c, 0L);
             framesInARow.put(c, 0);
@@ -200,7 +200,7 @@ public class Vision {
     // =====================================================================================
 
     /** Reads the newest camera frame (if there is one) and updates which CELLS are up. Call every loop. */
-    public void update() {
+    public void updateScan() {
         if (aprilTag == null) return;
         // Fresh = only frames we haven't read yet, so a cluster isn't counted twice for one frame.
         List<AprilTagDetection> detections = aprilTag.getFreshDetections();
@@ -282,7 +282,7 @@ public class Vision {
     }
 
     /** True if this CELL's cluster was seen in the last SEEN_TIMEOUT_MS. */
-    public boolean canSee(Cell cell) { return isRecent(cell); }
+    public boolean canSeeCluster(Cell cell) { return isRecent(cell); }
 
     /**
      * Last detection of this CELL's cluster (null if never seen). ftcPose gives range / bearing /
@@ -296,7 +296,7 @@ public class Vision {
     public VisionPortal getPortal() { return portal; }
 
     /** One line for telemetry, e.g. "red up: RED_AUDIENCE  blue up: ?  frames: 42". */
-    public String status() {
+    public String cellRaiseStatus() {
         return "red up: " + (redUp == null ? "?" : redUp.name())
                 + "  blue up: " + (blueUp == null ? "?" : blueUp.name())
                 + "  frames: " + framesProcessed;

@@ -34,17 +34,7 @@ public class Intake {
         transferMotor.setPower(0);
     }
 
-    /** Both rollers in. With the gate closed this loads balls; with it open it feeds the shooter. */
-    public void collect() {
-        setIntakePower(1);
-        setTransferPower(1);
-    }
 
-    /** Both rollers out, to spit balls back onto the field. */
-    public void eject() {
-        setIntakePower(-1);
-        setTransferPower(-1);
-    }
 
     public void stop() {
         setIntakePower(0);
@@ -77,11 +67,15 @@ public class Intake {
     }
 
     public void fullIntake() {
-        collect();
+
+        setIntakePower(1);
+        setTransferPower(1);
     }
 
     public void fullEject() {
-        eject();
+
+        setIntakePower(-1);
+        setTransferPower(-1);;
     }
 
     public void zeroTransfer() {

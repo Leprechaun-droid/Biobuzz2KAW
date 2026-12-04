@@ -40,7 +40,7 @@ public class PositionTurretTest extends LinearOpMode {
                 poseStorage.savePoseToStorage(pose.x(), pose.y(), pose.heading());
 
                 robot.turret.update(pose.x(), pose.y(), pose.heading(), gamepad2, dt);
-                robot.drivetrain.updateDriveMotorPowers(
+                robot.drivetrain.manualDriveUpdate(
                         gamepad1.left_stick_y,
                         gamepad1.right_stick_x,
                         gamepad1.left_stick_x);

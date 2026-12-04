@@ -87,6 +87,7 @@ public class Turret {
     public static boolean encoderInverted = false;
 
     // ---------------- Targets (field inches). "High" = the half of the field with y above sideSwitchY ----------------
+    // ---- DO NOT USE GAME CONSTANTS SO THEY CAN BE ADJUSTED (MAY CHANGE THIS LATER ---
     public static double redHighX = 84.79, redHighY = 87.32;
     public static double redLowX = 83.84, redLowY = 50.27;
     public static double blueHighX = 58.05, blueHighY = 86.41;

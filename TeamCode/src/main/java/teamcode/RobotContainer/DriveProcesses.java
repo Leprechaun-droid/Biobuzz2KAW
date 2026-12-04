@@ -75,7 +75,7 @@ public class DriveProcesses {
             if (ready) volleyLatched = true;
             if (volleyLatched) {
                 robot.turretGate.moveGateToOpenPos();
-                robot.intake.collect();
+                robot.intake.fullIntake();
             } else {
                 robot.turretGate.moveGateToClosePos();
                 robot.intake.stop();
@@ -85,9 +85,9 @@ public class DriveProcesses {
             robot.shooter.setBaseTargetRPM(0);
             robot.turretGate.moveGateToClosePos();
             if (eject) {
-                robot.intake.eject();
+                robot.intake.fullEject();
             } else if (collect) {
-                robot.intake.collect();
+                robot.intake.fullIntake();
             } else {
                 robot.intake.stop();
             }

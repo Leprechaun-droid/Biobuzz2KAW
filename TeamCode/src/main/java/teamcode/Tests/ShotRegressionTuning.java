@@ -66,14 +66,14 @@ public class ShotRegressionTuning extends LinearOpMode {
                 // shoot / collect
                 if (gamepad1.left_trigger > 0.1) {
                     robot.turretGate.moveGateToOpenPos();
-                    robot.intake.collect();
+                    robot.intake.fullIntake();
                 } else {
                     robot.turretGate.moveGateToClosePos();
-                    if (gamepad1.right_trigger > 0.1) robot.intake.collect();
+                    if (gamepad1.right_trigger > 0.1) robot.intake.fullIntake();
                     else robot.intake.stop();
                 }
 
-                robot.drivetrain.updateDriveMotorPowers(gamepad1.left_stick_y, gamepad1.right_stick_x, gamepad1.left_stick_x);
+                robot.drivetrain.manualDriveUpdate(gamepad1.left_stick_y, gamepad1.right_stick_x, gamepad1.left_stick_x);
 
                 telemetry.addData("distance (in)", "%.1f", distance);
                 telemetry.addData("rpm (actual / target)", "%.0f / %d", robot.shooter.getRPM(), TARGET_RPM);

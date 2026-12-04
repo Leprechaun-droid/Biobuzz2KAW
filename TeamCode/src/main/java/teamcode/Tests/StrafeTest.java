@@ -26,7 +26,7 @@ public class StrafeTest extends LinearOpMode {
             double strafe = gamepad1.left_stick_x;
 
 
-            robot.drivetrain.updateDriveMotorPowers(vertical, horizontal, strafe);
+            robot.drivetrain.manualDriveUpdate(vertical, horizontal, strafe);
 
 
             telemetry.addData("Vertical", vertical);

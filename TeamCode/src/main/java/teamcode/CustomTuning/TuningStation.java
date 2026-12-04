@@ -130,16 +130,16 @@ public class TuningStation extends LinearOpMode {
                 // ---------- gate / intake ----------
                 if (shoot) {
                     if (GATE_ON) robot.turretGate.moveGateToOpenPos();
-                    robot.intake.collect();
+                    robot.intake.fullIntake();
                 } else {
                     if (GATE_ON) robot.turretGate.moveGateToClosePos();
-                    if (gamepad1.right_bumper) robot.intake.eject();
-                    else if (gamepad1.right_trigger > 0.1) robot.intake.collect();
+                    if (gamepad1.right_bumper) robot.intake.fullEject();
+                    else if (gamepad1.right_trigger > 0.1) robot.intake.fullIntake();
                     else robot.intake.stop();
                 }
 
                 // ---------- drive ----------
-                robot.drivetrain.updateDriveMotorPowers(gamepad1.left_stick_y, gamepad1.right_stick_x, gamepad1.left_stick_x);
+                robot.drivetrain.manualDriveUpdate(gamepad1.left_stick_y, gamepad1.right_stick_x, gamepad1.left_stick_x);
 
                 // ---------- Dashboard graphs + field ----------
                 TelemetryPacket packet = new TelemetryPacket();
