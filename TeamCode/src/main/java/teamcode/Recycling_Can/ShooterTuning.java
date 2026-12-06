@@ -1,4 +1,4 @@
-package teamcode.CustomTuning;
+package teamcode.Recycling_Can;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;

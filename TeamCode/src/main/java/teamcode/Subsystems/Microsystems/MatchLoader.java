@@ -9,30 +9,37 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class MatchLoader {
 
     // PLACEHOLDERS - tune on the robot (FTC Dashboard -> MatchLoader)
-    public static double stowedPos = 0.0;
-    public static double deployedPos = 0.5;
+    public static double restPos = 0.0;
+    public static double activatePos = 0.5;
 
     private final Servo matchLoader;
-    private boolean deployed = false;
+    private boolean activated = false;
     private double lastCommand = Double.NaN;
 
     // false = never written, servo stays limp (see RobotContainer/Tuned)
     private boolean enabled = true;
     public void setEnabled(boolean on) { enabled = on; }
+    //check this later on
+    public void toggle() {
+        activated = !activated;
+        command(activated ? activatePos : restPos);
+    }
     public boolean isEnabled() { return enabled; }
 
     public MatchLoader(HardwareMap hardwareMap) {
         matchLoader = hardwareMap.get(Servo.class, "matchLoader");
     }
 
-    public void deploy() { deployed = true; command(deployedPos); }
-    public void stow() { deployed = false; command(stowedPos); }
-    public void toggle() { if (deployed) stow(); else deploy(); }
-    public boolean isDeployed() { return deployed; }
+    public boolean isActivated() { return activated; }
 
-    // old names, still used by SubsystemCommands
-    public void lowerMatchLoader() { deploy(); }
-    public void raiseMatchLoader() { stow(); }
+    public void lowerMatchLoader() {
+        activated = true;
+        command(activatePos);
+    }
+    public void raiseMatchLoader() {
+        activated = false;
+        command(restPos);
+    }
 
     private void command(double position) {
         if (!enabled || position == lastCommand) return;

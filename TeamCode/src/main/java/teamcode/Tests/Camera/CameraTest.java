@@ -20,30 +20,29 @@ public class CameraTest extends LinearOpMode {
 
     public void runOpMode(){
         vision = new Vision(hardwareMap);
-
-
-        vision.initCamera();
-
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        vision.streamToDashboard(10);
 
 
 
 
+            vision.initCamera();
+            vision.streamToDashboard(120);
 
-        waitForStart();
-        try {
+            waitForStart();
             while (opModeIsActive()) {
+
                 telemetry.addData("Camera Status: ", "Working");
 
                 telemetry.update();
 
             }
-        } finally {
+
+
+            FtcDashboard.getInstance().stopCameraStream();
             vision.closePortal();
-            telemetry.addLine("Didn't Work");
-        }
+
+
 
 
     }

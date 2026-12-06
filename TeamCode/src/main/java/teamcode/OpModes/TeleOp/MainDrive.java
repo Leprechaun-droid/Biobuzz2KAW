@@ -65,7 +65,7 @@ public class MainDrive extends LinearOpMode {
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
             // graphs + field, so the field view doesn't flicker.
             FtcDashboard dashboard = FtcDashboard.getInstance();
-            robot.vision.streamToDashboard(30);
+            robot.vision.streamToDashboard(120);
 
 
             waitForStart();
@@ -94,7 +94,7 @@ public class MainDrive extends LinearOpMode {
                 // where are we on the field + how fast are we moving (shoot-on-the-move needs speed)
                 driveFollower.update();
                 Pose pose = driveFollower.pose();
-                robot.turret.setMeasuredVelocity(driveFollower.velocity().vx, driveFollower.velocity().vy, driveFollower.velocity().omega);
+                //robot.turret.setMeasuredVelocity(driveFollower.velocity().vx, driveFollower.velocity().vy, driveFollower.velocity().omega);
                 poseStorage.savePoseToStorage(pose.x(), pose.y(), pose.heading());
 
                 // turret / shooter / intake / gate / hood
@@ -126,9 +126,12 @@ public class MainDrive extends LinearOpMode {
                 dashboard.sendTelemetryPacket(packet);
 
                 // anything not tuned yet is switched off (RobotContainer/Tuned)
+                /*
                 telemetry.addData("NOT TUNED (off)", "%s%s%s%s%s",
                         Tuned.TURRET ? "" : "turret ", Tuned.HOOD ? "" : "hood ", Tuned.GATE ? "" : "gate ",
                         Tuned.MATCH_LOADER ? "" : "loader ", Tuned.FLYWHEEL ? "" : "flywheel");
+
+                 */
                 telemetry.addData("lf_motor_power", robot.drivetrain.getLFMotorPower());
                 telemetry.addData("lb_motor_power", robot.drivetrain.getLBMotorPower());
                 telemetry.addData("rf_motor_power", robot.drivetrain.getRFMotorPower());
@@ -147,7 +150,7 @@ public class MainDrive extends LinearOpMode {
                 telemetry.addData("turret trim deg", robot.turret.getTrimDeg());
                 telemetry.addData("target side", robot.turret.isOnHighSide() ? "HIGH y" : "LOW y");
                 telemetry.addData("hood pos", robot.turretHood.getTargetPos());
-                telemetry.addData("match loader", robot.matchLoader.isDeployed() ? "DEPLOYED" : "stowed");
+                telemetry.addData("match loader", robot.matchLoader.isActivated() ? "ACTIVATED" : "AT REST");
                 telemetry.addData("turret actual / on target", "%.1f / %b",
                         robot.turret.getActualDeg(), robot.turret.isOnTarget());
                 telemetry.addData("gp1", controllerLine(gamepad1));

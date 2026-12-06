@@ -1,4 +1,4 @@
-package teamcode.CustomTuning;
+package teamcode.Recycling_Can;
 
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.acmerobotics.dashboard.FtcDashboard;
