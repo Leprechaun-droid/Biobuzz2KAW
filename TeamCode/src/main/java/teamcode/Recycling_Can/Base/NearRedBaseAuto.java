@@ -1,9 +1,17 @@
-package teamcode.OpModes.Auto.Base;
+package teamcode.Recycling_Can.Base;
 
+import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.ivy.commands.Commands.conditional;
+import static com.pedropathing.ivy.commands.Commands.infinite;
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.groups.Groups.deadline;
+import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
@@ -11,89 +19,93 @@ import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
+import teamcode.ComplexMath.ShotRegression;
 import teamcode.Utility.DashboardField;
 import teamcode.ComplexMath.Storage.PoseStorage;
 import teamcode.RobotContainer.Robot;
 import teamcode.pedro.Constants;
 
 /**
- * Far Red base auto: drives from the start pose to the shooting spot, then parks.
+ * Near Red base auto: drives from the start pose to the far-cell shooting spot, then parks.
  * Shooting isn't written yet (see the "add shoot" spots below).
+ * Spins the flywheel the whole auto (RPM from ShotRegression).
  * The turret auto-aims the whole time and the position is saved for TeleOp.
- * Start pose: (107, 10, 90) (Pedro field inches/degrees). Sets alliance = RED.
+ * Start pose: (133, 108, 180) (Pedro field inches/degrees). Sets alliance = RED.
  */
+@Disabled
 @Autonomous
-public class FarRedBaseAuto extends LinearOpMode {
+public class NearRedBaseAuto extends LinearOpMode {
 
 
     private Follower follower;
     private Robot robot;
     private final PoseFactory poseFactory = PoseFactory.degrees();
-    private PoseStorage poseStorage;
 
+    private PoseStorage poseStorage;
     // -----
     // Poses
     // -----
-    private final Pose startPos = poseFactory.of(107, 10, 90);
-    // check if the distance from the cell is the same for each side. It should be relatively simple and just measure
-    // the y difference
-    private final Pose nearCellShootPos = poseFactory.of(107, 30, 90);
-    private final Pose park = poseFactory.of(130, 30, 90);
+    private final Pose startPos = poseFactory.of(133, 108, 180);
+    private final Pose farCellShootPos = poseFactory.of(120, 130, 180);
+    private final Pose park = poseFactory.of(128, 40, 180);
 
     // -------
     // Paths
     // -------
-    private Path startToNearRedShoot() {
-        return line(startPos, nearCellShootPos).linear(startPos, nearCellShootPos);
+    private Path startToFarRedShoot() {
+        return line(startPos, farCellShootPos).linear(startPos, farCellShootPos);
     }
-    private Path nearRedCellToPark() {
-        return line(nearCellShootPos, park).linear(nearCellShootPos, park);
+    private Path farRedCellToPark() {
+        return line(farCellShootPos, park).linear(farCellShootPos, park);
     }
 
     // ---------
     // Commands
     // ---------
-    private Command goToNearRed() {
-        return follow(follower, startToNearRedShoot());
+    private Command goToFarRed() {
+        return follow(follower, startToFarRedShoot());
     }
 
-    private Command goToParkFromNearCell() {
-        return follow(follower, nearRedCellToPark());
+    private Command goToParkFromFarCell() {
+        return follow(follower, farRedCellToPark());
     }
+
+
+
+
+
+
+
+
+    /*
+    private Command shoot(){
+        return infinite(() -> parallel(
+                setShooterRPM(),
+                fullIntakeCommand()
+                )
+
+        );
+
+
+    }
+    */
+
+
 
     // ------------
     // AutoRoutine
     // ------------
     private Command autoRoutine(){
-        return sequential(
-
-                //go to shootPos
-                    //run revShooter in parallel
-                    //run calculateTurretPosition in parallel the entire time, make sure it starts set to 0
-                //once at shootPos, intake balls
-                    //intake trans, then frontIntake, then both
-                    //wait a set amount of time (could use a deadline or similar command to not continue until the time has passed)
-                //turn
-                //move to garden to collect from garden
-
-
-
-
-
-
-
-
-
-                goToNearRed(),
+        return  sequential(
+                goToFarRed(),
                 //add shoot
-                //waitMs(2000),
-                //robot.shooter.basicShoot(),
-                goToParkFromNearCell()
+                goToParkFromFarCell()
         );
     }
-
 
 
 
@@ -104,16 +116,19 @@ public class FarRedBaseAuto extends LinearOpMode {
         robot = new Robot(hardwareMap);
         try {
             poseStorage = new PoseStorage();
-            follower.setPose(startPos);
             poseStorage.setAlliance(PoseStorage.Alliance.RED);
+            follower.setPose(startPos);
             Scheduler.schedule(autoRoutine());
             waitForStart();
+
             while (opModeIsActive()) {
                 follower.update();
                 poseStorage.savePoseToStorage(follower.pose().x(), follower.pose().y(), follower.pose().heading());
                 robot.turret.setMeasuredVelocity(follower.velocity().vx, follower.velocity().vy, follower.velocity().omega);
                 robot.turret.autoAim(follower.pose().x(), follower.pose().y(), follower.pose().heading());
                 DashboardField.send(follower.pose().x(), follower.pose().y(), follower.pose().heading(), robot.turret);
+                robot.shooter.setBaseTargetRPM((int) Math.round(ShotRegression.rpmFor(robot.turret.getDistanceToTarget())));
+                robot.shooter.calculateShooterPID();
                 Scheduler.execute();
 
                 telemetry.update();

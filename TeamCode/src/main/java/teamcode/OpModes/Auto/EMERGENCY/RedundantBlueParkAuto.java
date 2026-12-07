@@ -10,18 +10,21 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
+import teamcode.Subsystems.Turret;
 import teamcode.pedro.Constants;
 
-@Config
-@TeleOp(group = "RedundancyAutos", name = "RedundantBlueParkAuto")
+@Autonomous(group = "RedundancyAutos", name = "RedundantBlueParkAuto")
 public class RedundantBlueParkAuto extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
     private final PoseStorage poseStorage = new PoseStorage();
+
+
     Follower follower;
 
 
@@ -38,9 +41,12 @@ public class RedundantBlueParkAuto extends LinearOpMode {
     @Override
     public void runOpMode(){
 
+        Turret turret = new Turret(hardwareMap, true);
+
         follower = Constants.create(hardwareMap);
         Scheduler.reset();
         Scheduler.schedule(park());
+        poseStorage.setAlliance(PoseStorage.Alliance.BLUE);
 
 
         waitForStart();
@@ -48,6 +54,7 @@ public class RedundantBlueParkAuto extends LinearOpMode {
         while(opModeIsActive()){
 
             follower.update();
+            Scheduler.execute();
             Pose pose = follower.pose();
             poseStorage.savePoseToStorage(pose.x(), pose.y(), pose.heading());
 
@@ -56,12 +63,14 @@ public class RedundantBlueParkAuto extends LinearOpMode {
 
 
 
-            telemetry.update();
+
+
+
             telemetry.addData("x", pose.x());
             telemetry.addData("y", pose.y());
             //should be in degrees (set in poseFactory)
             telemetry.addData("heading", pose.heading());
-
+            telemetry.update();
 
 
 
