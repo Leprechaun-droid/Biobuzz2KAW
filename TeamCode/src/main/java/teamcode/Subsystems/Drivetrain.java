@@ -1,5 +1,6 @@
 package teamcode.Subsystems;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -12,12 +13,17 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  * Autos don't use this class; Pedro drives the same four motors directly.
  * Motor names must match the Driver Station config: lf_motor, lb_motor, rf_motor, rb_motor.
  */
+@Config
 public class Drivetrain {
 
     // Teleop is open-loop power. Belted output is about 500 RPM, which does not
     // change this mix. Pedro's max velocity still needs a retune on the new drive.
 
-    private PoseStorage poseStorage = new PoseStorage();
+    // Field-centric: the field direction (Pedro frame, degrees) each drive team looks toward,
+    // i.e. where "stick up" sends the robot. PLACEHOLDERS: guessed from MainDrive's reset poses
+    // (red near x=144, blue near x=0). Check on the field and fix if the stick feels rotated.
+    public static double RED_DRIVER_HEADING_DEG = 180;
+    public static double BLUE_DRIVER_HEADING_DEG = 0;
 
     private DcMotor lf_motor;
     private DcMotor lb_motor;
@@ -93,16 +99,36 @@ public class Drivetrain {
         }
     }
 
-    public void fieldDriveUpdate(double vertical, double horizontal, double strafe){
-        poseStorage.getAlliance();
+    /**
+     * Field-centric mecanum drive. Pushing the left stick up always drives away from that
+     * alliance's drivers, no matter which way the robot faces. Turning is unchanged.
+     * @param vertical   left stick Y (up is negative)
+     * @param horizontal turn, right stick X
+     * @param strafe     left stick X (right is positive)
+     * @param headingRad robot heading in radians, CCW positive (e.g. follower.pose().heading())
+     * @param alliance   which side we drive from; NONE is treated as RED
+     */
+    public void fieldDriveUpdate(double vertical, double horizontal, double strafe,
+                                 double headingRad, PoseStorage.Alliance alliance){
+        // Stick as a vector in the driver's view: x away from the driver, y to the driver's left.
+        double driverX = -vertical;
+        double driverY = -strafe;
 
+        // Robot heading measured from the direction this alliance's drivers look.
+        double driverHeadingDeg = alliance == PoseStorage.Alliance.BLUE
+                ? BLUE_DRIVER_HEADING_DEG
+                : RED_DRIVER_HEADING_DEG;
+        double relHeading = headingRad - Math.toRadians(driverHeadingDeg);
 
+        // Rotate the stick vector into the robot's frame (rotate by -relHeading).
+        double cos = Math.cos(relHeading);
+        double sin = Math.sin(relHeading);
+        double robotX =  driverX * cos + driverY * sin;   // robot forward
+        double robotY = -driverX * sin + driverY * cos;   // robot left
 
-
-
-
-
-
+        // Hand back to the robot-centric mix in its own input convention
+        // (vertical is flipped there, strafe is right-positive).
+        manualDriveUpdate(-robotX, horizontal, -robotY);
     }
 
     public void stop() {
