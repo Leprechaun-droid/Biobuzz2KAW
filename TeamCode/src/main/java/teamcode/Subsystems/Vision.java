@@ -19,6 +19,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 import java.util.EnumMap;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import teamcode.ComplexMath.Storage.PoseStorage;
 
@@ -275,10 +276,10 @@ public class Vision {
      * true = the up CELL is on the high-y half (Turret's "high" target), false = low-y half,
      * null = don't know yet. See SCORING_CELL_IS_HIGH_Y.
      */
-    public Boolean isRaisedCellOnHighY(PoseStorage.Alliance alliance) {
+    public BooleanSupplier isRaisedCellOnHighY(PoseStorage.Alliance alliance) {
         Cell up = getRaisedCell(alliance);
         if (up == null) return null;
-        return up.isScoringSide() == SCORING_CELL_IS_HIGH_Y;
+        return () -> up.isScoringSide() == SCORING_CELL_IS_HIGH_Y;
     }
 
     /** True if this CELL's cluster was seen in the last SEEN_TIMEOUT_MS. */

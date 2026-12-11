@@ -16,7 +16,6 @@ import teamcode.Subsystems.Shooter;
 /**
  * (Hidden) Old flywheel PID tuner. Use TuningStation instead.
  */
-@Disabled
 @Config
 @TeleOp
 public class ShooterTuning extends LinearOpMode {
@@ -26,6 +25,13 @@ public class ShooterTuning extends LinearOpMode {
 
     //540 is a good number, it is give or take 10
     public static int goalRPM = 2240;
+    /** Scales the feedforward by NOMINAL_VOLTAGE / battery so the RPM doesn't sag as the battery drains. */
+    public static boolean VOLTAGE_COMP = true;
+    /** Tune kS / kV with VOLTAGE_COMP on; they're then "power at this voltage". */
+    public static double NOMINAL_VOLTAGE = 12.5;
+    public static double VOLTAGE_READ_MS = 200;
+    /** Battery voltage, re-read every VOLTAGE_READ_MS (each read is a hub call, so not every loop). */
+
 
     private Shooter shooter;
 
@@ -41,6 +47,8 @@ public class ShooterTuning extends LinearOpMode {
         shooter = new Shooter(hardwareMap);
         robot = new Robot(hardwareMap);
         driveProcesses = new DriveProcesses(robot, gamepad1, gamepad2);
+
+
 
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         waitForStart();
@@ -59,6 +67,7 @@ public class ShooterTuning extends LinearOpMode {
 
 
             double feedForward = (kV * goalRPM) + kS;
+            feedForward *= NOMINAL_VOLTAGE / shooter.getBatteryVoltage();
             double error = goalRPM - shooter.getRPM();
             double feedBack = error * kP;
             double power = feedForward + feedBack;

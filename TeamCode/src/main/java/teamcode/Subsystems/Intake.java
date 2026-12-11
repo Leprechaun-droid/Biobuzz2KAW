@@ -18,8 +18,8 @@ public class Intake {
     private double transferPower = 0;
 
     public Intake(HardwareMap hardwareMap) {
-        intakeMotor = hardwareMap.get(DcMotor.class, "intakeMotor");
-        transferMotor = hardwareMap.get(DcMotor.class, "transferMotor");
+        intakeMotor = hardwareMap.get(DcMotor.class, "intake_motor");
+        transferMotor = hardwareMap.get(DcMotor.class, "transfer_motor");
 
         intakeMotor.setDirection(DcMotorSimple.Direction.FORWARD);
         transferMotor.setDirection(DcMotorSimple.Direction.FORWARD);

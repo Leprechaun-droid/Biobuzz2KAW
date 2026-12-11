@@ -63,11 +63,11 @@ public class Shooter {
         private long lastVoltageReadMs = 0;
 
     public Shooter(HardwareMap hardwareMap) {
-            shooterMotor = hardwareMap.get(DcMotorEx.class, "leftShooterMotor");
+            shooterMotor = hardwareMap.get(DcMotorEx.class, "shooter_motor");
 
             shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-            shooterMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+            shooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
 
             shooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
             shooterMotor.setPower(0);

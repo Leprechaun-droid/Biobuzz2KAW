@@ -27,7 +27,8 @@ public class MatchLoader {
     public boolean isEnabled() { return enabled; }
 
     public MatchLoader(HardwareMap hardwareMap) {
-        matchLoader = hardwareMap.get(Servo.class, "matchLoader");
+        matchLoader = hardwareMap.get(Servo.class, "left_matchLoader_servo");
+        //ADD THE RIGHT MATCHLOADER SERVO
     }
 
     public boolean isActivated() { return activated; }

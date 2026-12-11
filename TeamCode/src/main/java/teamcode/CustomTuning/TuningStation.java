@@ -65,7 +65,7 @@ public class TuningStation extends LinearOpMode {
     public static PoseStorage.Alliance ALLIANCE = PoseStorage.Alliance.RED;
 
     // ---- Shooter ----
-    public static boolean FLYWHEEL_ON = false;
+    public static boolean FLYWHEEL_ON = true;
     public static int TARGET_RPM = 2240;
     public static double READY_RPM_TOLERANCE = 40;
     /** false = the hood servo is never written (stays limp). */
@@ -84,7 +84,7 @@ public class TuningStation extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        Robot robot = new Robot(hardwareMap, false); // false = turret servos limp until a mode turns them on
+        Robot robot = new Robot(hardwareMap, true); // false = turret servos limp until a mode turns them on
         Follower follower = Constants.create(hardwareMap);
         List<LynxModule> hubs = hardwareMap.getAll(LynxModule.class);
         FtcDashboard dashboard = FtcDashboard.getInstance();
@@ -120,7 +120,10 @@ public class TuningStation extends LinearOpMode {
                 // ---------- shooter ----------
                 boolean shoot = gamepad1.left_trigger > 0.1;
                 robot.shooter.setBaseTargetRPM(FLYWHEEL_ON || shoot ? TARGET_RPM : 0);
+
                 robot.shooter.calculateShooterPID();
+
+
                 double rpm = robot.shooter.getRPM();
                 boolean atSpeed = robot.shooter.getTargetRPM() > 0
                         && Math.abs(robot.shooter.getTargetRPM() - rpm) < READY_RPM_TOLERANCE;
