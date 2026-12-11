@@ -41,6 +41,7 @@ public class MainDrive extends LinearOpMode {
 
     private final PoseStorage poseStorage = new PoseStorage();
     private Robot robot;
+    private boolean isFieldCentric = true;
 
     @Override
     public void runOpMode() {
@@ -100,7 +101,20 @@ public class MainDrive extends LinearOpMode {
                 // turret / shooter / intake / gate / hood
                 driveProcesses.update(pose.x(), pose.y(), pose.heading(), dt);
                 robot.shooter.calculateShooterPID();
-                robot.drivetrain.manualDriveUpdate(vertical, turn, strafe);
+
+                if(gamepad2.dpad_down) {
+                    isFieldCentric = false;
+                } else if (gamepad2.dpad_up){
+                    isFieldCentric = true;
+                }
+
+
+
+                if(isFieldCentric) {
+                    robot.drivetrain.fieldDriveUpdate(vertical, turn, strafe, pose.heading(), poseStorage.getAlliance());
+                } else {
+                    robot.drivetrain.manualDriveUpdate(vertical, turn, strafe);
+                }
 
                 // FTC Dashboard: field view + graphs (one packet per loop so the field doesn't flicker)
                 TelemetryPacket packet = new TelemetryPacket();

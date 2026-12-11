@@ -49,7 +49,7 @@ public class Drivetrain {
         lf_motor.setDirection(DcMotorSimple.Direction.REVERSE);
         lb_motor.setDirection(DcMotorSimple.Direction.REVERSE);
         rf_motor.setDirection(DcMotorSimple.Direction.FORWARD);
-        rb_motor.setDirection(DcMotorSimple.Direction.FORWARD);
+        rb_motor.setDirection(DcMotorSimple.Direction.REVERSE);
 
 
 

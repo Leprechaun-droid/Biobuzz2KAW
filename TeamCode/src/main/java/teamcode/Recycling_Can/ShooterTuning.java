@@ -72,7 +72,7 @@ public class ShooterTuning extends LinearOpMode {
             double feedBack = error * kP;
             double power = feedForward + feedBack;
 
-            driveProcesses.update(0, 0, 0, dt);
+            //driveProcesses.update(0, 0, 0, dt);
             shooter.setShooterMotorPowers(power);
 
 
