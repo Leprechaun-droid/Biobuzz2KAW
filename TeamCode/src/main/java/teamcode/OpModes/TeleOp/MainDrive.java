@@ -16,6 +16,8 @@ import teamcode.RobotContainer.Robot;
 import teamcode.RobotContainer.Tuned;
 import teamcode.Subsystems.Vision;
 import teamcode.Utility.DashboardField;
+import teamcode.Utility.HeadingCheck;
+import teamcode.Utility.PinpointGuard;
 import teamcode.pedro.Constants;
 
 /**
@@ -29,22 +31,35 @@ import teamcode.pedro.Constants;
  *      right stick for the aim turn, so the robot turns itself to face the CELL.
  *   5. Telemetry goes to the Driver Station; graphs + field drawing go to FTC Dashboard.
  *
- * Starting position comes from PoseStorage (whatever auto ended at). If auto didn't run,
- * park the robot at the reset spot below and press Back.
+ * Starting position comes from PoseStorage (whatever auto ended at). If auto didn't run, it's
+ * the default start spot below. To fix the position any time, put the robot in our park/flower
+ * corner (RED/BLUE_CORNER) and press Back.
  */
 @Config
 @TeleOp
 public class MainDrive extends LinearOpMode {
-    // Back/Share resets the robot's position to this spot. Put the robot there first.
-    // PLACEHOLDERS: the Near Red / Near Blue auto start poses (inches, degrees).
     /**
      * Start in field-centric drive (gamepad 1 Y switches). Off until the robot drives straight
      * robot-centric and Drivetrain.RED/BLUE_DRIVER_HEADING_DEG are checked on the field.
      */
-    public static boolean FIELD_CENTRIC = false;
+    public static boolean FIELD_CENTRIC = true;
+    /** Log the Pinpoint pose and status every loop (HeadingCheck). For finding drift. */
+    public static boolean HEADING_CHECK = true;
+    /**
+     * Heading hold: when the right stick is let go (and not aiming), keep the heading the robot had
+     * then, so it drives straight instead of veering. HOLD_KP = turn power per degree off.
+     */
+    public static boolean HEADING_HOLD = true;
+    public static double HOLD_KP = 0.015, HOLD_MAX = 0.3, HOLD_SETTLE_SEC = 0.25, STICK_DEADBAND = 0.05;
 
-    public static double RED_RESET_X = 8.5, RED_RESET_Y = 33.5, RED_RESET_HEADING_DEG = 0;
-    public static double BLUE_RESET_X = 126.5, BLUE_RESET_Y = 6.5, BLUE_RESET_HEADING_DEG = 90;
+    // Default start spot when no auto ran: the "Park by Gardens" auto start. Heading 0 (red) /
+    // 180 (blue) = intake facing the hives, the same orientation as the Park autos.
+    public static double RED_RESET_X = 7.75, RED_RESET_Y = 85.75, RED_RESET_HEADING_DEG = 0;
+    public static double BLUE_RESET_X = 133.75, BLUE_RESET_Y = 55.75, BLUE_RESET_HEADING_DEG = 180;
+    // Back button: put the robot in our corner by the park zone and our FLOWER (the "Park by
+    // Flowers" auto start), intake facing the hives, then press Back to reset the position there.
+    public static double RED_CORNER_X = 6.75, RED_CORNER_Y = 126.75, RED_CORNER_HEADING_DEG = 0;
+    public static double BLUE_CORNER_X = 134.75, BLUE_CORNER_Y = 14.75, BLUE_CORNER_HEADING_DEG = 180;
 
     private final PoseStorage poseStorage = new PoseStorage();
     private Robot robot;
@@ -52,6 +67,7 @@ public class MainDrive extends LinearOpMode {
     @Override
     public void runOpMode() {
         robot = new Robot(hardwareMap);
+        HeadingCheck headingCheck = null;
         try {
             DriveProcesses driveProcesses = new DriveProcesses(robot, gamepad1);
 
@@ -84,6 +100,8 @@ public class MainDrive extends LinearOpMode {
                 poseStorage.setAlliance(PoseStorage.Alliance.RED);
             }
             boolean lastBack = false;
+            double holdHeading = Double.NaN;
+            ElapsedTime turnTimer = new ElapsedTime();
             boolean fieldCentric = FIELD_CENTRIC, lastY = false;
 
             // Driver Station gets plain telemetry. The dashboard gets one packet per loop with
@@ -94,36 +112,68 @@ public class MainDrive extends LinearOpMode {
             boolean useVision = Vision.AIM_AT_UP_CELL && robot.vision.start();
 
             // Alliance can only change before START, so a stray press mid-match can't flip the aim.
+            PoseStorage.Alliance shownAlliance = poseStorage.getAlliance();
             while (opModeInInit()) {
                 if (gamepad1.x) poseStorage.setAlliance(PoseStorage.Alliance.BLUE);
                 if (gamepad1.b) poseStorage.setAlliance(PoseStorage.Alliance.RED);
+
+                // No pose from auto: the start spot follows the alliance picked here.
+                if (!poseChanged && poseStorage.getAlliance() != shownAlliance) {
+                    driveStartPose = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE
+                            ? new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG))
+                            : new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG));
+                    driveFollower.setPose(driveStartPose);
+                }
+                shownAlliance = poseStorage.getAlliance();
+
+                // Track position during init too: push the robot by hand and watch it move on the
+                // dashboard field to check the Pinpoint before driving.
+                driveFollower.update();
+                Pose initPose = driveFollower.pose();
+                robot.aim.update(initPose.x(), initPose.y(), initPose.heading());
+                TelemetryPacket initPacket = DashboardField.newPacket();
+                DashboardField.draw(initPacket.fieldOverlay(), initPose.x(), initPose.y(), initPose.heading(), robot.aim);
+                initPacket.put("x", initPose.x());
+                initPacket.put("y", initPose.y());
+                initPacket.put("heading deg", Math.toDegrees(initPose.heading()));
+                dashboard.sendTelemetryPacket(initPacket);
+
                 telemetry.addData("ALLIANCE", "%s   (X = blue, B = red)", poseStorage.getAlliance());
-                telemetry.addData("start position", "%.1f, %.1f, %.0f deg", driveStartPose.x(), driveStartPose.y(),
-                        Math.toDegrees(driveStartPose.heading()));
+                telemetry.addData("start position", "%.1f, %.1f, %.0f deg  (%s)", driveStartPose.x(), driveStartPose.y(),
+                        Math.toDegrees(driveStartPose.heading()), poseChanged ? "from auto" : "default spot");
+                telemetry.addData("position now", "%.1f, %.1f, %.1f deg", initPose.x(), initPose.y(),
+                        Math.toDegrees(initPose.heading()));
                 telemetry.addData("gp1", controllerLine(gamepad1));
                 telemetry.update();
                 sleep(20);
             }
 
+            robot.start(); // turret lock: nothing moves before START
             robot.matchLoader.stow(); // hold the flower ramp up from the start
+            // The auto pose (if any) is used up now. Clear it so the next MainDrive run without an
+            // auto starts at the default spot instead of wherever this run ends.
+            poseStorage.savePoseToStorage(0, 0, 0);
+            if (HEADING_CHECK) headingCheck = new HeadingCheck(hardwareMap);
+            PinpointGuard pinpointGuard = new PinpointGuard();
             ElapsedTime loopTimer = new ElapsedTime();
             while (opModeIsActive()) {
                 double dt = loopTimer.seconds();
                 loopTimer.reset();
 
-                // reset position (robot parked at the reset spot)
+                // reset position: robot sitting in our park/flower corner, intake facing the hives
                 if (gamepad1.back && !lastBack) {
+                    holdHeading = Double.NaN;
                     boolean blue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
                     driveFollower.setPose(blue
-                            ? new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG))
-                            : new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG)));
+                            ? new Pose(BLUE_CORNER_X, BLUE_CORNER_Y, Math.toRadians(BLUE_CORNER_HEADING_DEG))
+                            : new Pose(RED_CORNER_X, RED_CORNER_Y, Math.toRadians(RED_CORNER_HEADING_DEG)));
                 }
                 lastBack = gamepad1.back;
 
                 // where are we on the field
                 driveFollower.update();
-                Pose pose = driveFollower.pose();
-                poseStorage.savePoseToStorage(pose.x(), pose.y(), pose.heading());
+                Pose pose = pinpointGuard.check(driveFollower); // undoes a Pinpoint restart
+                if (headingCheck != null) headingCheck.update(pose.x(), pose.y(), pose.heading());
 
                 // aim: which CELL, which heading to face it
                 if (useVision) {
@@ -135,10 +185,31 @@ public class MainDrive extends LinearOpMode {
                 // shooter / intake / gate / hood / flower mech
                 driveProcesses.update();
 
+                // flywheel PID: drives the flywheel toward the target RPM DriveProcesses just set
+                robot.shooter.calculateShooterPID();
+
                 // drive: holding aim replaces the right stick with the aim turn
                 double vertical = gamepad1.left_stick_y;
                 double strafe = gamepad1.left_stick_x;
-                double turn = driveProcesses.isAiming() ? robot.aim.getTurnPower() : gamepad1.right_stick_x;
+                double turn;
+                boolean moving = Math.abs(vertical) > STICK_DEADBAND || Math.abs(strafe) > STICK_DEADBAND;
+                if (driveProcesses.isAiming()) {
+                    turn = robot.aim.getTurnPower();
+                    holdHeading = Double.NaN;
+                } else if (Math.abs(gamepad1.right_stick_x) > STICK_DEADBAND) {
+                    turn = gamepad1.right_stick_x;
+                    holdHeading = Double.NaN;
+                    turnTimer.reset();
+                } else if (!HEADING_HOLD || turnTimer.seconds() < HOLD_SETTLE_SEC) {
+                    turn = 0; // let the robot stop turning before locking the heading
+                    holdHeading = Double.NaN;
+                } else {
+                    if (Double.isNaN(holdHeading)) holdHeading = pose.heading();
+                    double errDeg = Math.toDegrees(Math.atan2(Math.sin(holdHeading - pose.heading()),
+                            Math.cos(holdHeading - pose.heading())));
+                    // + turn = clockwise, + error = needs counterclockwise
+                    turn = moving ? -Math.max(-HOLD_MAX, Math.min(HOLD_MAX, HOLD_KP * errDeg)) : 0;
+                }
                 if (gamepad1.y && !lastY) fieldCentric = !fieldCentric;
                 lastY = gamepad1.y;
                 if (fieldCentric) {
@@ -148,7 +219,7 @@ public class MainDrive extends LinearOpMode {
                 }
 
                 // FTC Dashboard: field view + graphs (one packet per loop so the field doesn't flicker)
-                TelemetryPacket packet = new TelemetryPacket();
+                TelemetryPacket packet = DashboardField.newPacket();
                 DashboardField.draw(packet.fieldOverlay(), pose.x(), pose.y(), pose.heading(), robot.aim);
                 packet.put("rpm", robot.shooter.getLastRPM());
                 packet.put("target rpm", robot.shooter.getTargetRPM());
@@ -176,9 +247,14 @@ public class MainDrive extends LinearOpMode {
                 telemetry.addData("aim", "%s  error %.1f deg  trim %.0f",
                         driveProcesses.isAiming() ? (robot.aim.isOnTarget() ? "LOCKED" : "turning") : "off",
                         robot.aim.getErrorDeg(), robot.aim.getTrimDeg());
-                telemetry.addData("target CELL", "%s y (%s), %.0f in away", robot.aim.isOnHighSide() ? "high" : "low",
-                        robot.aim.isSideFromVision() ? "limelight" : "field side", robot.aim.getDistanceToTarget());
+                telemetry.addData("target CELL", "%s, %s-y half (%s), aim %.0f deg, %.0f in away",
+                        poseStorage.getAlliance(), robot.aim.isOnHighSide() ? "high" : "low",
+                        robot.aim.isSideFromVision() ? "limelight" : "field side",
+                        Math.toDegrees(robot.aim.getAimHeading()), robot.aim.getDistanceToTarget());
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
+                if (pinpointGuard.getRestarts() > 0) telemetry.addData("PINPOINT RESTARTED",
+                        "%d time(s), position put back. If the heading drifts: corner + Back", pinpointGuard.getRestarts());
+                telemetry.addData("shot speed", "%d rpm (dpad up/down = +/-50)", driveProcesses.getPickedRpm());
                 telemetry.addData("rpm / target", "%.0f / %d", robot.shooter.getLastRPM(), robot.shooter.getTargetRPM());
                 telemetry.addData("hood pos", robot.turretHood.getTargetPos());
                 telemetry.addData("flower mech", robot.matchLoader.isDeployed() ? "DEPLOYED" : "stowed");
@@ -189,6 +265,7 @@ public class MainDrive extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
+            if (headingCheck != null) headingCheck.close();
             robot.stop();
         }
     }
