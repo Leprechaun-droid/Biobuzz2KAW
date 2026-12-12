@@ -183,7 +183,7 @@ public class MainDrive extends LinearOpMode {
                         robot.aim.isSideFromVision() ? "limelight" : "field side", robot.aim.getDistanceToTarget());
                 if (useVision) telemetry.addData("limelight", robot.vision.status());
                 telemetry.addData("shot speed", driveProcesses.isCornerSpeed()
-                        ? "CORNER 3200 (dpad down = normal)" : "NORMAL 3000 (dpad up = corner)");
+                        ? "CORNER 3300 (dpad down = normal)" : "NORMAL 3000 (dpad up = corner)");
                 telemetry.addData("rpm / target", "%.0f / %d", robot.shooter.getLastRPM(), robot.shooter.getTargetRPM());
                 telemetry.addData("hood pos", robot.turretHood.getTargetPos());
                 telemetry.addData("flower mech", robot.matchLoader.isDeployed() ? "DEPLOYED" : "stowed");

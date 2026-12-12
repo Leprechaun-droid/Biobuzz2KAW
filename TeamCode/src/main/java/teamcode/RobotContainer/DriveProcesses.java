@@ -9,13 +9,14 @@ import teamcode.ComplexMath.ShotRegression;
  *   Left stick ........ drive / strafe        Right stick X ... turn
  *   Left bumper ....... AIM (hold): the robot turns to face our CELL and the flywheel spins up.
  *                       You can still drive with the left stick. Rumbles once when locked on.
- *   Left trigger ...... SHOOT (hold): spins up, opens the gate and feeds once the RPM is ready
- *   Right trigger ..... collect               Right bumper .... eject
+ *   Left trigger ...... SHOOT (hold): spins up and opens the gate once the RPM is ready.
+ *                       It does NOT feed by itself: hold the right trigger to feed balls in.
+ *   Right trigger ..... collect (feeds the shooter while the gate is open)   Right bumper .... eject
  *                       (with Tuned.INTAKE_FULL_STOP on, collect stops by itself at 4 balls and
  *                        the controller rumbles; shooting or ejecting clears it)
  *   A ................. flower mech (match loader) deploy / stow
  *   Y ................. field-centric <-> robot-centric drive
- *   Dpad up ........... corner shot speed (CORNER_RPM, 3200)
+ *   Dpad up ........... corner shot speed (CORNER_RPM, 3300)
  *   Dpad down ......... normal shot speed (NORMAL_RPM, 3000)
  *   Left stick press .. reset aim trim + hood
  *   Back / Share ...... reset robot position (park it at the reset spot first)
@@ -27,7 +28,7 @@ import teamcode.ComplexMath.ShotRegression;
 public class DriveProcesses {
     /** Shot speeds used until the ShotRegression RPM equation is filled in. Dpad up / down picks one. */
     private static final int NORMAL_RPM = 3000;
-    private static final int CORNER_RPM = 3200;
+    private static final int CORNER_RPM = 3300;
     private int targetRpm = NORMAL_RPM;
     // The hub's flywheel speed only moves in 43 rpm steps (28-count encoder), so this needs to be
     // wider than one step or "ready" flickers.
@@ -84,23 +85,25 @@ public class DriveProcesses {
             if (ready) volleyLatched = true;
             if (volleyLatched) {
                 robot.turretGate.moveGateToOpenPos();
-                robot.intake.feed();
             } else {
                 robot.turretGate.moveGateToClosePos();
-                robot.intake.stop();
             }
         } else {
             volleyLatched = false;
             // spin up while aiming so it's ready when the trigger is pulled
             robot.shooter.setBaseTargetRPM(aiming ? shotRpm : 0);
             robot.turretGate.moveGateToClosePos();
-            if (eject) {
-                robot.intake.eject();
-            } else if (collect) {
-                robot.intake.collect();
-            } else {
-                robot.intake.stop();
-            }
+        }
+
+        // Intake only runs when the driver asks; shooting doesn't feed by itself.
+        // Gate open: the right trigger feeds the shooter. Gate closed: it collects.
+        if (eject) {
+            robot.intake.eject();
+        } else if (collect) {
+            if (volleyLatched) robot.intake.feed();
+            else robot.intake.collect();
+        } else {
+            robot.intake.stop();
         }
 
         robot.intake.update();
