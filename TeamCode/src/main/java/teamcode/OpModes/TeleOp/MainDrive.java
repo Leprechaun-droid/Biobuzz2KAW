@@ -55,10 +55,26 @@ public class MainDrive extends LinearOpMode {
         try {
             DriveProcesses driveProcesses = new DriveProcesses(robot, gamepad1);
 
-            Pose driveStartPose = new Pose(
-                    poseStorage.getPosX(),
-                    poseStorage.getPosY(),
-                    poseStorage.getRobotHeading());
+            // PoseStorage starts at 0, 0, 0. If any value is different, auto (or an earlier OpMode) saved a pose.
+            boolean poseChanged = poseStorage.getPosX() != 0
+                    || poseStorage.getPosY() != 0
+                    || poseStorage.getRobotHeading() != 0;
+            boolean isBlue = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE;
+
+            Pose driveStartPose;
+            if (poseChanged) {
+                // use the pose auto ended at
+                driveStartPose = new Pose(
+                        poseStorage.getPosX(),
+                        poseStorage.getPosY(),
+                        poseStorage.getRobotHeading());
+            } else if (isBlue) {
+                // nothing passed from auto: default to the blue reset spot
+                driveStartPose = new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG));
+            } else {
+                // nothing passed from auto: default to the red reset spot
+                driveStartPose = new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG));
+            }
 
             Follower driveFollower = Constants.create(hardwareMap);
             driveFollower.setPose(driveStartPose);
