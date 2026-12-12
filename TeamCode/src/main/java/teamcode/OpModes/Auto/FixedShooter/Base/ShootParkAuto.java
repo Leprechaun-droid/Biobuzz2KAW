@@ -1,4 +1,4 @@
-package teamcode.OpModes.Auto.Base;
+package teamcode.OpModes.Auto.FixedShooter.Base;
 
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;

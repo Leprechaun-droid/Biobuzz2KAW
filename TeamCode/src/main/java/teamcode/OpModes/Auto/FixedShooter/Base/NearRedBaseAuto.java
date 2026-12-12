@@ -1,4 +1,4 @@
-package teamcode.OpModes.Auto.Base;
+package teamcode.OpModes.Auto.FixedShooter.Base;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;

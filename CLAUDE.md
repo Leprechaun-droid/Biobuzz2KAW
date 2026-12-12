@@ -69,7 +69,8 @@ Useful while debugging:
 | `ComplexMath/Storage/PoseStorage.java` | Static pose and alliance handed from auto to TeleOp |
 | `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
-| `OpModes/Auto/` | Autos. `Base/`: four "shoot + park" autos (`ShootParkAuto` + one small class per start spot). `Solo/`: Garden + Flowers (red/blue) and the older red corner auto |
+| `OpModes/Auto/FixedShooter/` | Fixed-shooter autos. `Base/`: four "shoot + park" autos (`ShootParkAuto` + one small class per start spot). `Solo/`: Garden + Flowers (red/blue) and the older red corner auto |
+| `OpModes/Auto/` (rest) | Meet-3.1 autos: `EMERGENCY/`, `Partials/`, `Solo/`, `UniversalAutos` |
 | `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
 | `CustomTuning/FullTuningStation.java` | Hidden (`@Disabled`) old all-in-one tuner: hood, gate, match loader, raw servo tester, shot table, intake current |
 | `pedro/Constants.java` | Drive, Pinpoint and Foresight config (still from the old robot, needs retuning) |

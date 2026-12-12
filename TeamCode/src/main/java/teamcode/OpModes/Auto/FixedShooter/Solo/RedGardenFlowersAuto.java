@@ -1,4 +1,4 @@
-package teamcode.OpModes.Auto.Solo;
+package teamcode.OpModes.Auto.FixedShooter.Solo;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
