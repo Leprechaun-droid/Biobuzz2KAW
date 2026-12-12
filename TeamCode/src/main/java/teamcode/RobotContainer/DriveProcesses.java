@@ -25,7 +25,7 @@ import teamcode.ComplexMath.ShotRegression;
  */
 public class DriveProcesses {
     /** Used until the ShotRegression RPM equation is filled in. */
-    private static final int TARGET_RPM = 2240;
+    private static final int TARGET_RPM = 3000;
     // The hub's flywheel speed only moves in 43 rpm steps (28-count encoder), so this needs to be
     // wider than one step or "ready" flickers.
     private static final double RPM_TOLERANCE = 60;
