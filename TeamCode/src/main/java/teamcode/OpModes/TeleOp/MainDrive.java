@@ -94,12 +94,37 @@ public class MainDrive extends LinearOpMode {
             boolean useVision = Vision.AIM_AT_UP_CELL && robot.vision.start();
 
             // Alliance can only change before START, so a stray press mid-match can't flip the aim.
+            PoseStorage.Alliance shownAlliance = poseStorage.getAlliance();
             while (opModeInInit()) {
                 if (gamepad1.x) poseStorage.setAlliance(PoseStorage.Alliance.BLUE);
                 if (gamepad1.b) poseStorage.setAlliance(PoseStorage.Alliance.RED);
+
+                // No pose from auto: the start spot follows the alliance picked here.
+                if (!poseChanged && poseStorage.getAlliance() != shownAlliance) {
+                    driveStartPose = poseStorage.getAlliance() == PoseStorage.Alliance.BLUE
+                            ? new Pose(BLUE_RESET_X, BLUE_RESET_Y, Math.toRadians(BLUE_RESET_HEADING_DEG))
+                            : new Pose(RED_RESET_X, RED_RESET_Y, Math.toRadians(RED_RESET_HEADING_DEG));
+                    driveFollower.setPose(driveStartPose);
+                }
+                shownAlliance = poseStorage.getAlliance();
+
+                // Track position during init too: push the robot by hand and watch it move on the
+                // dashboard field to check the Pinpoint before driving.
+                driveFollower.update();
+                Pose initPose = driveFollower.pose();
+                robot.aim.update(initPose.x(), initPose.y(), initPose.heading());
+                TelemetryPacket initPacket = new TelemetryPacket();
+                DashboardField.draw(initPacket.fieldOverlay(), initPose.x(), initPose.y(), initPose.heading(), robot.aim);
+                initPacket.put("x", initPose.x());
+                initPacket.put("y", initPose.y());
+                initPacket.put("heading deg", Math.toDegrees(initPose.heading()));
+                dashboard.sendTelemetryPacket(initPacket);
+
                 telemetry.addData("ALLIANCE", "%s   (X = blue, B = red)", poseStorage.getAlliance());
-                telemetry.addData("start position", "%.1f, %.1f, %.0f deg", driveStartPose.x(), driveStartPose.y(),
-                        Math.toDegrees(driveStartPose.heading()));
+                telemetry.addData("start position", "%.1f, %.1f, %.0f deg  (%s)", driveStartPose.x(), driveStartPose.y(),
+                        Math.toDegrees(driveStartPose.heading()), poseChanged ? "from auto" : "default spot");
+                telemetry.addData("position now", "%.1f, %.1f, %.1f deg", initPose.x(), initPose.y(),
+                        Math.toDegrees(initPose.heading()));
                 telemetry.addData("gp1", controllerLine(gamepad1));
                 telemetry.update();
                 sleep(20);
