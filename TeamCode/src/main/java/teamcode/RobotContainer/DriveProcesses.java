@@ -101,8 +101,7 @@ public class DriveProcesses {
         boolean full = robot.intake.isFull();
         if (full && !wasFull) gamepad1.rumble(300); // driver knows to stop collecting
         wasFull = full;
-
-        robot.shooter.calculateShooterPID();
+        // The flywheel PID runs in MainDrive (robot.shooter.calculateShooterPID()), not here.
     }
 
     private void buttons() {

@@ -135,6 +135,9 @@ public class MainDrive extends LinearOpMode {
                 // shooter / intake / gate / hood / flower mech
                 driveProcesses.update();
 
+                // flywheel PID: drives the flywheel toward the target RPM DriveProcesses just set
+                robot.shooter.calculateShooterPID();
+
                 // drive: holding aim replaces the right stick with the aim turn
                 double vertical = gamepad1.left_stick_y;
                 double strafe = gamepad1.left_stick_x;
