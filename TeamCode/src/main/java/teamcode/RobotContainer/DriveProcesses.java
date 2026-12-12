@@ -11,7 +11,9 @@ import teamcode.ComplexMath.ShotRegression;
  *                       You can still drive with the left stick. Rumbles once when locked on.
  *   Left trigger ...... SHOOT (hold): spins up and opens the gate once the RPM is ready.
  *                       It does NOT feed by itself: hold the right trigger to feed balls in.
- *   Right trigger ..... collect (feeds the shooter while the gate is open)   Right bumper .... eject
+ *   Right trigger ..... FULL intake: both rollers (feeds the shooter while the gate is open)
+ *   Dpad left (hold) .. just the FRONT intake roller     Dpad right (hold) .. just the BACK (transfer) roller
+ *   Right bumper ...... eject
  *                       (with Tuned.INTAKE_FULL_STOP on, collect stops by itself at 4 balls and
  *                        the controller rumbles; shooting or ejecting clears it)
  *   A ................. flower mech (match loader) deploy / stow
@@ -76,6 +78,8 @@ public class DriveProcesses {
         boolean shoot = gamepad1.left_trigger > TRIGGER_THRESHOLD;
         boolean eject = gamepad1.right_bumper;
         boolean collect = gamepad1.right_trigger > TRIGGER_THRESHOLD;
+        boolean frontOnly = gamepad1.dpad_left;
+        boolean backOnly = gamepad1.dpad_right;
 
         if (shoot) {
             robot.shooter.setBaseTargetRPM(shotRpm);
@@ -102,6 +106,12 @@ public class DriveProcesses {
         } else if (collect) {
             if (volleyLatched) robot.intake.feed();
             else robot.intake.collect();
+        } else if (frontOnly) {
+            robot.intake.justFrontIntake(); // front roller in, back roller off
+            robot.intake.zeroTransfer();
+        } else if (backOnly) {
+            robot.intake.justTransIntake(); // back (transfer) roller in, front roller off
+            robot.intake.zeroIntake();
         } else {
             robot.intake.stop();
         }
