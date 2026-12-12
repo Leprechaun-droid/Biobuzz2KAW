@@ -11,8 +11,8 @@ import teamcode.ComplexMath.ShotRegression;
  *                       You can still drive with the left stick. Rumbles once when locked on.
  *   Left trigger ...... SHOOT (hold): spins up and opens the gate once the RPM is ready.
  *                       It does NOT feed by itself: hold B (back roller) to feed balls in.
- *   X (hold) .......... just the FRONT intake roller     B (hold) .......... just the BACK (transfer) roller
- *   Right trigger ..... FULL intake: TEMPORARILY OFF (commented out below)
+ *   Right trigger ..... just the FRONT intake roller     B (hold) .......... just the BACK (transfer) roller
+ *                       (TEMPORARY: RT's FULL intake, both rollers, is commented out below)
  *   Right bumper ...... eject
  *                       (with Tuned.INTAKE_FULL_STOP on, collect stops by itself at 4 balls and
  *                        the controller rumbles; shooting or ejecting clears it)
@@ -79,7 +79,7 @@ public class DriveProcesses {
         boolean eject = gamepad1.right_bumper;
         // TEMPORARY: RT full intake is off. Uncomment this and the "else if (collect)" block below to bring it back.
         // boolean collect = gamepad1.right_trigger > TRIGGER_THRESHOLD;
-        boolean frontOnly = gamepad1.x;  // X = left face button
+        boolean frontOnly = gamepad1.right_trigger > TRIGGER_THRESHOLD; // RT
         boolean backOnly = gamepad1.b;   // B = right face button
 
         if (shoot) {
