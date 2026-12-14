@@ -4,12 +4,14 @@ Robot code for the BioBuzz season. Branch `BIOBUZZ2627` is the turret robot.
 
 **Branch `meet-fixed-shooter`** is this meet's robot: the shooter is fixed, pointing out the front, and there's no turret. `Tuned.HAS_TURRET = false`, so the turret is never built or updated (`robot.turret` is null) and its code stays for later. The turret is still on the robot: MainDrive and the autos lock the left turret Axon at `Tuned.TURRET_LOCK_LEFT_POS` (0.85, straight forward) from init, and leave the right one limp. To aim, the whole robot turns (`Subsystems/HeadingAim.java`):
 - TeleOp: hold LB and the robot turns to face our CELL using the Pinpoint heading (Pedro pose). You can still drive with the left stick. The controller rumbles once when it's locked on. LT shoots. Everything is on gamepad 1; the button list is at the top of `RobotContainer/DriveProcesses.java`.
-- Autos: before each volley the robot turns in place to the aim heading with Pedro's `follower.hold()` (`SubsystemCommands.faceTarget`, `GardenFlowersAuto.volley`).
+- Autos: before each volley the robot turns in place to the aim heading with Pedro's `follower.hold()` (`SubsystemCommands.faceTarget`; the fixed-shooter autos that used it are in `TeamCode/archive/`).
 - Target: our alliance's CELL on the robot's half of the field (cell positions are still `Turret.redHighX` etc.). Alliance is picked during init with X (blue) / B (red).
 - `HeadingAim` KP / KD / KS / TOLERANCE_DEG are placeholders. Tune them in MainDrive holding LB (dashboard group "HeadingAim").
 - TuningStation groups on this branch: "1 Flywheel", "2 Hood + gate", "3 Flower mech", "4 Axon pair" (the two Axons on Control Hub servo ports 0 and 1). Everything we write lives in `TeamCode/src/main/java/teamcode/`; `FtcRobotController/` is the stock FTC SDK, so don't edit it.
 
-`BRINGUP.md` is the step-by-step list for testing and tuning the real robot.
+**`ROBOT.md`** is the robot facts sheet: directions, config names, field numbers, setup order, what's tuned, and the "Hard to get right" list. Read it before touching anything about directions or the field, and add to it whenever something turns out backwards.
+
+**Robot refresh (branch `robot-refresh`, 2026-12-12):** old and unused code is in `TeamCode/archive/` (not built; see its README). Every hardware name and direction is in `RobotMap.java`; every field number is in `Utility/Field.java`. Setup is step by step on the Pedro tuner page, in the order in ROBOT.md.
 
 ## Build
 Check it compiles (no robot needed):
@@ -48,18 +50,21 @@ Useful while debugging:
 - TuningStation saves a CSV of every run (flywheel, intake amps, turret, flower mech, battery, loop time) to `/sdcard/FIRST/data/`. Pull with `adb pull /sdcard/FIRST/data`, watch live with `adb logcat -s DATA`. `Utility/DataLog.java` adds the same to any OpMode.
 - Live log of the robot app: `adb logcat -s RobotCore`. Crashes show up as `FATAL EXCEPTION` or `AndroidRuntime`, so grep for those.
 - Pull the full log: `adb pull /sdcard/robotControllerLog.txt`
-- Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, robot config / manage page at `192.168.43.1:8080`.
+- Web pages on the robot Wi-Fi: FTC Dashboard at `192.168.43.1:8080/dash`, Pedro tuner at `192.168.43.1:10158`, Panels at `192.168.43.1:8001`, robot config / manage page at `192.168.43.1:8080`.
 - If the code installed but an OpMode is missing from the list, check it isn't `@Disabled` and has `@TeleOp` / `@Autonomous`.
 
 ## Stack
 - FTC SDK 12.0. Pedro Pathing 3.0.1 (core, revhub, tuning) plus Ivy commands for the autos.
 - goBILDA Pinpoint odometry.
 - FTC Dashboard (the slothboard fork) at `192.168.43.1:8080/dash`.
+- Panels (`com.bylazar:fullpanels`) at `192.168.43.1:8001`. It runs next to FTC Dashboard; `DashboardField` sends every field drawing to both. `PanelsDraw` does nothing unless a browser has Panels open, so it costs the loop nothing in a match. The Driver Station OpMode "Enable/Disable Panels" turns Panels' servers off completely.
+- Team look for Panels (Kill-A-Watt): `TeamCode/src/main/assets/web/team/`. Colors at the top of `theme.css` (from teamkillawatt.org and the logo sheet), skull `logo.svg` (top bar, tab icon, faint background mark), team layouts in `layouts.js` (KAW Drive / Tuning / Vision / Pit, in the Presets menu). The `teamPanelsPage` task in `TeamCode/build.gradle` adds them to Panels' page at build time.
 - Pedro's auto-tuner is a web page at `192.168.43.1:10158`. The tuners are registered with `@Tuner` in `pedro/Tuning.java`.
 
 ## Layout
 | Path | What |
 |---|---|
+| `RobotMap.java` | Every hardware config name and every motor direction (Pedro and TeleOp both read the drive directions from here) |
 | `RobotContainer/Robot.java` | Builds every subsystem: `new Robot(hardwareMap)` |
 | `RobotContainer/DriveProcesses.java` | TeleOp controls (button map at the top of the file) |
 | `RobotContainer/SubsystemCommands.java` | Ivy commands the autos use |
@@ -67,14 +72,19 @@ Useful while debugging:
 | `Subsystems/Microsystems/` | TurretGate, MatchLoader (flower ramp), TurretHood |
 | `ComplexMath/ShotRegression.java` | Distance → flywheel RPM + hood (coefficients from Desmos) |
 | `ComplexMath/Storage/PoseStorage.java` | Static pose and alliance handed from auto to TeleOp |
-| `Utility/DashboardField.java` | Field drawing for FTC Dashboard |
+| `Utility/Field.java` | Every field element's position, with its source |
+| `Utility/LoopStats.java` | Loop timing and the "send telemetry every 50 ms" throttle |
+| `Utility/DashboardField.java` | Field drawing for FTC Dashboard (also hands it to `PanelsDraw`) |
+| `Utility/PanelsDraw.java` | Field drawing for Panels (robot = our CAD render from `assets/team/robot/`, made by `tools/robot-sprites/make_sprites.py`), scaled from our 141.5 in field onto Panels' 144 in BioBuzz picture. `PanelsDraw.ENABLED = false` turns Panels drawing off |
 | `OpModes/TeleOp/MainDrive.java` | Match TeleOp |
-| `OpModes/Auto/FixedShooter/` | Fixed-shooter autos. `Base/`: four "shoot + park" autos (`ShootParkAuto` + one small class per start spot). `Solo/`: Garden + Flowers (red/blue) and the older red corner auto |
-| `OpModes/Auto/` (rest) | Meet-3.1 autos: `EMERGENCY/`, `Partials/`, `Solo/`, `UniversalAutos` |
+| `OpModes/Auto/Park/` | Short Pedro park autos (red + blue, by flowers / by gardens). `PathParkAuto` holds the red poses; blue rotates them 180°. `TimedParkAuto` (in `OpModes/Auto/`) is the no-path timed version |
+| `OpModes/Auto/` (rest) | `EMERGENCY/` backup autos, `Solo/Meet3_1Tip_Blue_Garden_Solo_Auto`, `TimedParkAuto` |
 | `CustomTuning/TuningStation.java` | Simple dashboard tuner. Three dashboard groups: "1 Flywheel" (PID or raw power), "2 Hood + gate", "3 Flower mech". Intake runs full power on gamepad 1 |
-| `CustomTuning/FullTuningStation.java` | Hidden (`@Disabled`) old all-in-one tuner: hood, gate, match loader, raw servo tester, shot table, intake current |
-| `pedro/Constants.java` | Drive, Pinpoint and Foresight config (still from the old robot, needs retuning) |
-| `Tests/` | Limelight Test, plus old test OpModes (`@Disabled`) |
+| `pedro/Constants.java` | Drive, Pinpoint and Foresight config (tuned on this robot 2026-12-12) |
+| `pedro/Tuning.java`, `pedro/procedures/` | What shows on the Pedro tuner page. Ours are the four setup steps (Odometry, Intake, Turret, Limelight), built on `SetupProcedure` |
+| `Tests/LimelightTest.java` | Limelight check |
+| `TeamCode/archive/` | Old code, not built (fixed-shooter autos, old tests, old tuners) |
+| `tools/preview/` | Pretend robot for the laptop: the real tuner page, FTC Dashboard and Panels with scripted setup steps (`python tools/preview/preview.py`). Update its script when a setup step changes |
 
 ## Hardware config names (must match the Driver Station config)
 | Device | Name |
@@ -109,7 +119,7 @@ Set with the Axon programmer (MAX MK2 needs the Programmer MK2 + Axon Software M
 - Leave damping and overload protection at default.
 - Programmer power: USB-C 5 V or XT60 up to 9 V. Never the 12 V robot battery (the programmer alarms and shuts off above 9 V).
 
-Analog feedback (MAX MK2 4th wire): config it as an Analog Input named `turretEncoder`. Axon hasn't published the voltage range, so check it with a multimeter stays at or under 3.3 V before plugging into the hub. Calibrate in FullTuningStation from the "turret encoder V" graph: volts at center -> `encoderVoltsAtCenter`, change over a known angle -> `encoderServoDegPerVolt`.
+Analog feedback (MAX MK2 4th wire): config it as an Analog Input named `turretEncoder`. Axon hasn't published the voltage range, so check it with a multimeter stays at or under 3.3 V before plugging into the hub. Calibrate from (FullTuningStation is archived; bring it back or add a turret step to the tuner page) the "turret encoder V" graph: volts at center -> `encoderVoltsAtCenter`, change over a known angle -> `encoderServoDegPerVolt`.
 
 ## Field coordinates
 Use the Pedro visualizer's frame (visualizer.pedropathing.com). Its BioBuzz field is **141.5 in** wall to wall (not 144), so the center is (70.75, 70.75). (0, 0) is the corner by the RED garden. `Utility/Field.java` holds these numbers; use it instead of typing 144 or 72.
@@ -130,7 +140,6 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 - `AprilTagGameDatabase.getBioBuzzTagLibrary()` has these clusters but no field positions.
 
 ## Values still to measure or tune
-- Pinpoint pod offsets and directions, then Foresight (Pedro web tuner).
 - Flywheel kS/kV/kP (TuningStation).
 - Gate and hood positions (placeholders). Match loader is tuned.
 - The ShotRegression Desmos coefficients.
@@ -139,7 +148,7 @@ To make the other alliance's version of an auto, rotate it 180° about the cente
 - The reset poses in MainDrive.
 
 ## Conventions
-- Tunable values are `public static` in `@Config` classes so they show up in FTC Dashboard. Dashboard edits are lost on restart, so copy final numbers into the code.
+- Tunable values are `public static` in `@Config` classes so they show up in FTC Dashboard. Add `@Configurable` next to `@Config` so they also show in Panels. Dashboard edits are lost on restart, so copy final numbers into the code.
 - Comments: short and plain. Say what a thing does and why, and mark placeholders clearly.
 - Check that it compiles before committing.
 - Ask before pushing.

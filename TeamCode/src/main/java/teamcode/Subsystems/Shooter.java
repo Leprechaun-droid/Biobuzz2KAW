@@ -1,6 +1,9 @@
 package teamcode.Subsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -15,6 +18,7 @@ import com.qualcomm.robotcore.util.Range;
  * Gains are live-tunable in FTC Dashboard under "Shooter".
  */
 @Config
+@Configurable // also editable in Panels (Configurables widget)
 public class Shooter {
     //PID Tuning Values
 
@@ -51,12 +55,12 @@ public class Shooter {
         private long lastVoltageReadMs = 0;
 
     public Shooter(HardwareMap hardwareMap) {
-            shooterMotor = hardwareMap.get(DcMotorEx.class, "shooter_motor");
+            shooterMotor = hardwareMap.get(DcMotorEx.class, RobotMap.SHOOTER);
 
             shooterMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
             // REVERSE: on FORWARD the flywheel spun backwards and RPM read negative (checked 2026-12-10)
-            shooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+            shooterMotor.setDirection(RobotMap.SHOOTER_DIR);
 
             shooterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
             shooterMotor.setPower(0);

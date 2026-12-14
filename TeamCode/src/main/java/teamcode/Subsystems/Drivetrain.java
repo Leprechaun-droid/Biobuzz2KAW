@@ -1,6 +1,9 @@
 package teamcode.Subsystems;
 
+import teamcode.RobotMap;
+
 import com.acmerobotics.dashboard.config.Config;
+import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -13,10 +16,12 @@ import teamcode.ComplexMath.Storage.PoseStorage;
  * Motor names must match the Driver Station config: lf_motor, lb_motor, rf_motor, rb_motor.
  */
 @Config
+@Configurable // also editable in Panels (Configurables widget)
 public class Drivetrain {
     // Field-centric: the field direction (degrees, our visualizer frame) each alliance's drivers
-    // look toward, i.e. where "stick up" sends the robot. PLACEHOLDERS: red drives from the
-    // low-x side, blue from the high-x side. If the stick feels rotated on the field, fix these.
+    // look toward, i.e. where "stick up" sends the robot. Red drives from the low-x side, blue
+    // from the high-x side: the same as the Park autos, which start at 0 (red) / 180 (blue) with
+    // the intake facing the hives. If the stick feels rotated on the field, fix these.
     public static double RED_DRIVER_HEADING_DEG = 0;
     public static double BLUE_DRIVER_HEADING_DEG = 180;
 
@@ -35,17 +40,16 @@ public class Drivetrain {
     private boolean stopped = true;
 
     public Drivetrain(HardwareMap hardwareMap){
-        lf_motor = hardwareMap.get(DcMotor.class, "lf_motor");
-        lb_motor = hardwareMap.get(DcMotor.class, "lb_motor");
-        rf_motor = hardwareMap.get(DcMotor.class, "rf_motor");
-        rb_motor = hardwareMap.get(DcMotor.class, "rb_motor");
+        lf_motor = hardwareMap.get(DcMotor.class, RobotMap.FRONT_LEFT);
+        lb_motor = hardwareMap.get(DcMotor.class, RobotMap.BACK_LEFT);
+        rf_motor = hardwareMap.get(DcMotor.class, RobotMap.FRONT_RIGHT);
+        rb_motor = hardwareMap.get(DcMotor.class, RobotMap.BACK_RIGHT);
 
-        // Left side is reversed so +power drives every wheel forward. Keep this matching
-        // the directions in pedro/Constants.java or TeleOp and autos will disagree.
-        lf_motor.setDirection(DcMotorSimple.Direction.REVERSE);
-        lb_motor.setDirection(DcMotorSimple.Direction.REVERSE);
-        rf_motor.setDirection(DcMotorSimple.Direction.FORWARD);
-        rb_motor.setDirection(DcMotorSimple.Direction.FORWARD); // checked on the robot 2026-12-10 (REVERSE was wrong)
+        // Directions come from RobotMap, the same ones Pedro uses, so TeleOp and autos agree.
+        lf_motor.setDirection(RobotMap.FRONT_LEFT_DIR);
+        lb_motor.setDirection(RobotMap.BACK_LEFT_DIR);
+        rf_motor.setDirection(RobotMap.FRONT_RIGHT_DIR);
+        rb_motor.setDirection(RobotMap.BACK_RIGHT_DIR);
 
         lf_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         lb_motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
